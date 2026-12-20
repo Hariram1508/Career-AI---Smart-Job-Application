@@ -1,0 +1,630 @@
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  FileText,
+  Mail,
+  MessageSquare,
+  Save,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useState } from 'react';
+import { PRIORITIES, STATUS_META, WORK_MODES } from '../constants';
+
+export function ApplicationDrawer({
+  application,
+  initialTab = 'details',
+  onClose,
+  onUpdate,
+  onDelete,
+  onAnalyze,
+  onGenerateOutreach,
+  onGeneratePrep,
+  onToast,
+}) {
+  const [tab, setTab] = useState(initialTab);
+  const [draftOverrides, setDraftOverrides] = useState({});
+  const [tone, setTone] = useState('professional');
+  const [busyAction, setBusyAction] = useState('');
+  const [copiedKey, setCopiedKey] = useState('');
+
+  const draft = { ...application, ...draftOverrides };
+  const updateDraftField = (field, value) =>
+    setDraftOverrides((prev) => ({ ...prev, [field]: value }));
+
+  async function handleCopy(key, value) {
+    if (!value) return;
+    await navigator.clipboard.writeText(value);
+    setCopiedKey(key);
+    onToast('Copied to clipboard');
+    setTimeout(() => setCopiedKey(''), 1800);
+  }
+
+  async function handleSaveDetails(e) {
+    e.preventDefault();
+    setBusyAction('save');
+    try {
+      await onUpdate(application.id, {
+        company: draft.company,
+        role: draft.role,
+        status: draft.status,
+        workMode: draft.workMode,
+        priority: draft.priority,
+        location: draft.location,
+        salaryRange: draft.salaryRange,
+        jobUrl: draft.jobUrl,
+        appliedDate: draft.appliedDate,
+        contactName: draft.contactName,
+        contactEmail: draft.contactEmail,
+        jobDescription: draft.jobDescription,
+        notes: draft.notes,
+      });
+      setDraftOverrides({});
+    } finally {
+      setBusyAction('');
+    }
+  }
+
+  async function handleRunAiMatch() {
+    setBusyAction('analyze');
+    try {
+      if (draft.jobDescription !== application.jobDescription) {
+        await onUpdate(application.id, { jobDescription: draft.jobDescription });
+        setDraftOverrides((prev) => {
+          const next = { ...prev };
+          delete next.jobDescription;
+          return next;
+        });
+      }
+      await onAnalyze(application.id, { jobDescription: draft.jobDescription });
+    } finally {
+      setBusyAction('');
+    }
+  }
+
+  async function handleRunOutreach() {
+    setBusyAction('outreach');
+    try {
+      await onGenerateOutreach(application.id, { tone });
+    } finally {
+      setBusyAction('');
+    }
+  }
+
+  async function handleRunPrep() {
+    setBusyAction('prep');
+    try {
+      await onGeneratePrep(application.id);
+    } finally {
+      setBusyAction('');
+    }
+  }
+
+  const ai = application.aiAnalysis;
+  const prep = application.interviewPrep;
+
+  return (
+    <div className="backdrop" onClick={onClose}>
+      <div className="drawer" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-header">
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary)' }}>
+                {application.company}
+              </span>
+              <span className={`pill pill-${application.status}`}>{application.status}</span>
+              <span className={`pill pill-${application.priority}`}>{application.priority} priority</span>
+            </div>
+            <h2 style={{ margin: '4px 0 0', fontSize: 19 }}>{application.role}</h2>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {application.jobUrl && (
+              <a
+                href={application.jobUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-sm"
+                title="Open job posting"
+              >
+                <ExternalLink size={14} />
+              </a>
+            )}
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => onDelete(application.id)}
+              title="Delete application"
+            >
+              <Trash2 size={14} />
+            </button>
+            <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close drawer">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="tabs">
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'details' ? 'active' : ''}`}
+            onClick={() => setTab('details')}
+          >
+            <FileText size={14} />
+            <span>Details &amp; Notes</span>
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'ai' ? 'active' : ''}`}
+            onClick={() => setTab('ai')}
+          >
+            <Sparkles size={14} />
+            <span>AI Match &amp; ATS</span>
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'outreach' ? 'active' : ''}`}
+            onClick={() => setTab('outreach')}
+          >
+            <Mail size={14} />
+            <span>Cover Letter &amp; DM</span>
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'prep' ? 'active' : ''}`}
+            onClick={() => setTab('prep')}
+          >
+            <MessageSquare size={14} />
+            <span>Interview Prep</span>
+          </button>
+        </div>
+
+        <div className="drawer-body">
+          {tab === 'details' && (
+            <form onSubmit={handleSaveDetails} className="form-grid">
+              <div>
+                <label className="field-label">Company</label>
+                <input
+                  className="input"
+                  value={draft.company || ''}
+                  onChange={(e) => updateDraftField('company', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Role</label>
+                <input
+                  className="input"
+                  value={draft.role || ''}
+                  onChange={(e) => updateDraftField('role', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Pipeline Status</label>
+                <select
+                  className="select"
+                  value={draft.status}
+                  onChange={(e) => updateDraftField('status', e.target.value)}
+                >
+                  {STATUS_META.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="field-label">Priority</label>
+                <select
+                  className="select"
+                  value={draft.priority}
+                  onChange={(e) => updateDraftField('priority', e.target.value)}
+                >
+                  {PRIORITIES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="field-label">Work Mode</label>
+                <select
+                  className="select"
+                  value={draft.workMode}
+                  onChange={(e) => updateDraftField('workMode', e.target.value)}
+                >
+                  {WORK_MODES.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="field-label">Location</label>
+                <input
+                  className="input"
+                  value={draft.location || ''}
+                  onChange={(e) => updateDraftField('location', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Salary Range</label>
+                <input
+                  className="input"
+                  value={draft.salaryRange || ''}
+                  onChange={(e) => updateDraftField('salaryRange', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Applied Date</label>
+                <input
+                  type="date"
+                  className="input"
+                  value={draft.appliedDate || ''}
+                  onChange={(e) => updateDraftField('appliedDate', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Recruiter / Contact Name</label>
+                <input
+                  className="input"
+                  value={draft.contactName || ''}
+                  onChange={(e) => updateDraftField('contactName', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="field-label">Contact Email</label>
+                <input
+                  className="input"
+                  value={draft.contactEmail || ''}
+                  onChange={(e) => updateDraftField('contactEmail', e.target.value)}
+                />
+              </div>
+              <div className="form-full">
+                <label className="field-label">Job URL</label>
+                <input
+                  className="input"
+                  value={draft.jobUrl || ''}
+                  onChange={(e) => updateDraftField('jobUrl', e.target.value)}
+                />
+              </div>
+              <div className="form-full">
+                <label className="field-label">Job Description</label>
+                <textarea
+                  className="textarea"
+                  value={draft.jobDescription || ''}
+                  onChange={(e) => updateDraftField('jobDescription', e.target.value)}
+                />
+              </div>
+              <div className="form-full">
+                <label className="field-label">Interview / Prep Notes</label>
+                <textarea
+                  className="textarea"
+                  value={draft.notes || ''}
+                  onChange={(e) => updateDraftField('notes', e.target.value)}
+                />
+              </div>
+              <div className="form-full" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button type="submit" className="btn btn-primary" disabled={busyAction === 'save'}>
+                  <Save size={15} />
+                  <span>{busyAction === 'save' ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {tab === 'ai' && (
+            <div>
+              <div style={{ marginBottom: 14 }}>
+                <label className="field-label">Job Description Used for Analysis</label>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 95 }}
+                  value={draft.jobDescription || ''}
+                  onChange={(e) => updateDraftField('jobDescription', e.target.value)}
+                  placeholder="Paste the target job description..."
+                />
+                <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busyAction === 'analyze'}
+                    onClick={handleRunAiMatch}
+                  >
+                    <Sparkles size={15} />
+                    <span>
+                      {busyAction === 'analyze'
+                        ? 'Analyzing Resume vs JD...'
+                        : ai
+                          ? 'Re-run AI Match'
+                          : 'Run AI Match Analysis'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {ai ? (
+                <div>
+                  <div className="score-banner">
+                    <div className="score-circle">{ai.matchScore}%</div>
+                    <div>
+                      <div style={{ fontSize: 16, fontWeight: 700 }}>{ai.readinessLabel}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                        Engine: {ai.provider || 'Career AI'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: 16 }}>
+                    <div className="field-label">Matched Skills ({ai.matchedSkills?.length || 0})</div>
+                    <div className="chip-list">
+                      {(ai.matchedSkills || []).length > 0 ? (
+                        ai.matchedSkills.map((skill) => (
+                          <span key={skill} className="chip chip-match">
+                            ✓ {skill}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ fontSize: 12, color: 'var(--text-soft)' }}>
+                          No direct skill matches detected yet.
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: 16 }}>
+                    <div className="field-label">Missing / Gap Keywords ({ai.missingSkills?.length || 0})</div>
+                    <div className="chip-list">
+                      {(ai.missingSkills || []).length > 0 ? (
+                        ai.missingSkills.map((skill) => (
+                          <span key={skill} className="chip chip-missing">
+                            + {skill}
+                          </span>
+                        ))
+                      ) : (
+                        <span style={{ fontSize: 12, color: 'var(--success)' }}>
+                          Great coverage — no major skill gaps detected!
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: 16 }}>
+                    <div className="field-label">ATS Recommendations</div>
+                    <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-muted)' }}>
+                      {(ai.recommendations || []).map((rec, i) => (
+                        <li key={i} style={{ marginBottom: 6 }}>
+                          {rec}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  {ai.rewrittenBullets?.length > 0 && (
+                    <div>
+                      <div className="field-label">Tailored Resume Bullet Ideas</div>
+                      {ai.rewrittenBullets.map((bullet, idx) => (
+                        <div
+                          key={idx}
+                          className="question-card"
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'flex-start',
+                            gap: 10,
+                          }}
+                        >
+                          <span style={{ fontSize: 13 }}>{bullet}</span>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => handleCopy(`bullet-${idx}`, bullet)}
+                          >
+                            {copiedKey === `bullet-${idx}` ? <Check size={13} /> : <Copy size={13} />}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-soft)' }}>
+                  Click <strong>Run AI Match Analysis</strong> above to compare your Master Resume against this job.
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === 'outreach' && (
+            <div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  marginBottom: 16,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <label className="field-label" style={{ margin: 0 }}>
+                    Tone:
+                  </label>
+                  <select
+                    className="select"
+                    style={{ width: 155 }}
+                    value={tone}
+                    onChange={(e) => setTone(e.target.value)}
+                  >
+                    <option value="professional">Professional</option>
+                    <option value="enthusiastic">Enthusiastic</option>
+                    <option value="concise">Concise</option>
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busyAction === 'outreach'}
+                  onClick={handleRunOutreach}
+                >
+                  <Sparkles size={15} />
+                  <span>
+                    {busyAction === 'outreach'
+                      ? 'Generating...'
+                      : application.coverLetter
+                        ? 'Regenerate Cover Letter & DM'
+                        : 'Generate Cover Letter & DM'}
+                  </span>
+                </button>
+              </div>
+
+              <div style={{ marginBottom: 18 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 6,
+                  }}
+                >
+                  <label className="field-label" style={{ margin: 0 }}>
+                    Tailored Cover Letter
+                  </label>
+                  {application.coverLetter && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => handleCopy('cover', application.coverLetter)}
+                    >
+                      {copiedKey === 'cover' ? <Check size={13} /> : <Copy size={13} />}
+                      <span>Copy</span>
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 220 }}
+                  value={application.coverLetter || ''}
+                  readOnly
+                  placeholder="Click Generate to craft a customized cover letter for this role..."
+                />
+              </div>
+
+              <div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: 6,
+                  }}
+                >
+                  <label className="field-label" style={{ margin: 0 }}>
+                    LinkedIn Recruiter Cold DM
+                  </label>
+                  {application.outreachMessage && (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => handleCopy('dm', application.outreachMessage)}
+                    >
+                      {copiedKey === 'dm' ? <Check size={13} /> : <Copy size={13} />}
+                      <span>Copy</span>
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  className="textarea"
+                  style={{ minHeight: 90 }}
+                  value={application.outreachMessage || ''}
+                  readOnly
+                  placeholder="A crisp LinkedIn DM will appear here..."
+                />
+              </div>
+            </div>
+          )}
+
+          {tab === 'prep' && (
+            <div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 16,
+                }}
+              >
+                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                  Role-specific technical &amp; behavioral questions tailored to {application.company}.
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busyAction === 'prep'}
+                  onClick={handleRunPrep}
+                >
+                  <Sparkles size={15} />
+                  <span>
+                    {busyAction === 'prep'
+                      ? 'Preparing...'
+                      : prep?.technicalQuestions?.length
+                        ? 'Refresh Prep'
+                        : 'Generate Interview Prep'}
+                  </span>
+                </button>
+              </div>
+
+              {prep?.technicalQuestions?.length > 0 ? (
+                <div>
+                  <div className="field-label">Technical Questions</div>
+                  {prep.technicalQuestions.map((q, idx) => (
+                    <div key={idx} className="question-card">
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
+                        {q.focusArea || 'Technical'}
+                      </div>
+                      <h4>{q.question}</h4>
+                      {q.tip && <div className="question-tip">Tip: {q.tip}</div>}
+                    </div>
+                  ))}
+
+                  <div className="field-label" style={{ marginTop: 18 }}>
+                    Behavioral (STAR) Questions
+                  </div>
+                  {(prep.behavioralQuestions || []).map((q, idx) => (
+                    <div key={idx} className="question-card">
+                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--violet)', marginBottom: 4 }}>
+                        {q.focusArea || 'Behavioral'}
+                      </div>
+                      <h4>{q.question}</h4>
+                      {q.tip && <div className="question-tip">Tip: {q.tip}</div>}
+                    </div>
+                  ))}
+
+                  <div className="field-label" style={{ marginTop: 18 }}>
+                    Smart Questions to Ask the Interviewer
+                  </div>
+                  <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--text-muted)' }}>
+                    {(prep.questionsToAsk || []).map((q, idx) => (
+                      <li key={idx} style={{ marginBottom: 6 }}>
+                        {q}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-soft)' }}>
+                  Click <strong>Generate Interview Prep</strong> to get custom technical questions, STAR tips, and questions to ask.
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

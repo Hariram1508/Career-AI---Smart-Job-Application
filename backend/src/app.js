@@ -1,0 +1,34 @@
+import cors from 'cors';
+import express from 'express';
+import { createAiRouter } from './routes/ai.js';
+import { createApplicationsRouter } from './routes/applications.js';
+import { getAiEngineStatus } from './services/aiService.js';
+
+export function createApp({ storage }) {
+  const app = express();
+
+  const corsOrigin = process.env.CORS_ORIGIN || true;
+  app.use(cors({ origin: corsOrigin }));
+  app.use(express.json({ limit: '1mb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      service: 'career-ai-backend',
+      storageMode: storage.getMode(),
+      ai: getAiEngineStatus(),
+    });
+  });
+
+  app.use('/api/applications', createApplicationsRouter(storage));
+  app.use('/api/ai', createAiRouter(storage));
+
+  app.use((err, _req, res, _next) => {
+    const status = err.status || 500;
+    res.status(status).json({
+      error: err.message || 'Internal server error',
+    });
+  });
+
+  return app;
+}
