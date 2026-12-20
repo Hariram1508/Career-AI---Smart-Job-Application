@@ -8,7 +8,10 @@ import { getAiEngineStatus } from './services/aiService.js';
 export function createApp({ storage }) {
   const app = express();
 
-  const corsOrigin = process.env.CORS_ORIGIN || true;
+  const rawCors = (process.env.CORS_ORIGIN || '').trim();
+  const corsOrigin = rawCors
+    ? rawCors.split(',').map((origin) => origin.trim()).filter(Boolean)
+    : true;
   app.use(cors({ origin: corsOrigin }));
   app.use(express.json({ limit: '2mb' }));
 
