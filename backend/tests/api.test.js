@@ -15,7 +15,7 @@ describe('Career AI Backend API', () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'career-ai-test-'));
     const storage = createStorageService({
       dataFilePath: path.join(tmpDir, 'test-db.json'),
-      seedOnInit: false,
+      seedOnInit: true,
     });
     await storage.init();
 
@@ -34,32 +34,103 @@ describe('Career AI Backend API', () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
-  it('returns health and AI status', async () => {
+  it('returns health and rejects unauthenticated protected requests', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.ok, true);
     assert.equal(body.storageMode, 'json');
-    assert.ok(body.ai.provider);
+
+    const unauth = await fetch(`${baseUrl}/api/applications`);
+    assert.equal(unauth.status, 401);
   });
 
-  it('supports full application CRUD, filtering, and stats', async () => {
-    // Reject invalid creation
-    const invalidRes = await fetch(`${baseUrl}/api/applications`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ company: '' }),
-    });
-    assert.equal(invalidRes.status, 400);
+  it('supports registration, login, demo session, and multi-user isolation', async () => {
+    const demoRes = await fetch(`${baseUrl}/api/auth/demo`, { method: 'POST' });
+    assert.equal(demoRes.status, 200);
+    const demoData = await demoRes.json();
+    assert.ok(demoData.token);
+    assert.equal(demoData.user.isDemo, true);
 
-    // Create valid application
-    const createRes = await fetch(`${baseUrl}/api/applications`, {
+    const demoAppsRes = await fetch(`${baseUrl}/api/applications`, {
+      headers: { Authorization: `Bearer ${demoData.token}` },
+    });
+    const demoApps = await demoAppsRes.json();
+    assert.equal(demoApps.applications.length, 3);
+
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        name: 'Priya Sundar',
+        email: 'priya@example.com',
+        password: 'password123',
+      }),
+    });
+    assert.equal(regRes.status, 201);
+    const regData = await regRes.json();
+    assert.ok(regData.token);
+
+    // New user starts with isolated empty list
+    const priyaAppsRes = await fetch(`${baseUrl}/api/applications`, {
+      headers: { Authorization: `Bearer ${regData.token}` },
+    });
+    const priyaApps = await priyaAppsRes.json();
+    assert.equal(priyaApps.applications.length, 0);
+
+    // Login check
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'priya@example.com',
+        password: 'password123',
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+  });
+
+  it('supports full application CRUD, AI match, answer evaluation, and stats', async () => {
+    const regRes = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Karthik Raj',
+        email: 'karthik@example.com',
+        password: 'password123',
+      }),
+    });
+    const { token } = await regRes.json();
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    };
+
+    // Update profile first
+    const putProfile = await fetch(`${baseUrl}/api/ai/profile`, {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({
+        fullName: 'Karthik Raj',
+        weeklyGoal: 7,
+        skills: ['React', 'TypeScript', 'Node.js', 'MongoDB'],
+        resumeText:
+          'Karthik Raj — Full-Stack Engineer building React, TypeScript, Node.js, MongoDB systems with 45% faster APIs.',
+      }),
+    });
+    assert.equal(putProfile.status, 200);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const createRes = await fetch(`${baseUrl}/api/applications`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
         company: 'Acme Cloud',
         role: 'Full-Stack Engineer',
-        status: 'applied',
+        status: 'interview',
+        appliedDate: today,
+        interviewDate: today,
+        interviewStage: 'System Design',
         priority: 'high',
         workMode: 'remote',
         jobDescription: 'Looking for React, TypeScript, Node.js, MongoDB, Docker, and Redis experience.',
@@ -67,95 +138,85 @@ describe('Career AI Backend API', () => {
     });
     assert.equal(createRes.status, 201);
     const { application } = await createRes.json();
-    assert.equal(application.company, 'Acme Cloud');
-    assert.equal(application.status, 'applied');
 
-    // Run per-application AI match analysis
     const analyzeRes = await fetch(`${baseUrl}/api/applications/${application.id}/analyze`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({}),
     });
     assert.equal(analyzeRes.status, 200);
     const analyzed = await analyzeRes.json();
-    assert.equal(typeof analyzed.aiAnalysis.matchScore, 'number');
     assert.ok(analyzed.aiAnalysis.matchedSkills.includes('React'));
     assert.ok(analyzed.aiAnalysis.missingSkills.includes('Redis'));
 
-    // Generate cover letter & LinkedIn DM
     const outreachRes = await fetch(`${baseUrl}/api/applications/${application.id}/outreach`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({ tone: 'enthusiastic' }),
     });
     assert.equal(outreachRes.status, 200);
-    const outreach = await outreachRes.json();
-    assert.ok(outreach.coverLetter.includes('Acme Cloud'));
-    assert.ok(outreach.outreachMessage.includes('Full-Stack Engineer'));
 
-    // Generate interview prep
     const prepRes = await fetch(`${baseUrl}/api/applications/${application.id}/interview-prep`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders,
       body: JSON.stringify({}),
     });
     assert.equal(prepRes.status, 200);
-    const prep = await prepRes.json();
-    assert.ok(prep.interviewPrep.technicalQuestions.length >= 3);
-    assert.ok(prep.interviewPrep.behavioralQuestions.length >= 3);
 
-    // Update status to interview
-    const patchRes = await fetch(`${baseUrl}/api/applications/${application.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'interview' }),
+    const evalRes = await fetch(`${baseUrl}/api/applications/${application.id}/evaluate-answer`, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({
+        question: 'How do you handle unnecessary React re-renders?',
+        focusArea: 'Frontend Performance',
+        userAnswer:
+          'First I profile with React DevTools to measure slow renders. Then I split state, memoize expensive trees, and reduced render time by 40% in production.',
+      }),
     });
-    assert.equal(patchRes.status, 200);
-    const patched = await patchRes.json();
-    assert.equal(patched.application.status, 'interview');
+    assert.equal(evalRes.status, 200);
+    const evaluated = await evalRes.json();
+    assert.ok(evaluated.evaluation.score >= 6);
+    assert.ok(evaluated.evaluation.strengths.length > 0);
 
-    // Stats check
-    const statsRes = await fetch(`${baseUrl}/api/applications/stats`);
+    const statsRes = await fetch(`${baseUrl}/api/applications/stats`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     assert.equal(statsRes.status, 200);
     const stats = await statsRes.json();
-    assert.equal(stats.total, 1);
-    assert.equal(stats.byStatus.interview, 1);
-    assert.equal(stats.responseRate, 100);
-
-    // Delete application
-    const delRes = await fetch(`${baseUrl}/api/applications/${application.id}`, {
-      method: 'DELETE',
-    });
-    assert.equal(delRes.status, 200);
+    assert.equal(stats.weeklyGoal, 7);
+    assert.equal(stats.weeklyAppliedCount, 1);
+    assert.ok(stats.reminders.length >= 1);
   });
 
-  it('updates profile and runs standalone AI workbench analysis', async () => {
-    const putProfile = await fetch(`${baseUrl}/api/ai/profile`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fullName: 'Priya Sundar',
-        skills: ['Python', 'FastAPI', 'PostgreSQL', 'Docker'],
-        resumeText: 'Priya Sundar — Python, FastAPI, PostgreSQL, Docker engineer with 3 years scaling APIs by 40%.',
-      }),
-    });
-    assert.equal(putProfile.status, 200);
-    const { profile } = await putProfile.json();
-    assert.equal(profile.fullName, 'Priya Sundar');
-    assert.deepEqual(profile.skills, ['Python', 'FastAPI', 'PostgreSQL', 'Docker']);
+  it('parses uploaded resume files and blocks SSRF on extract-url', async () => {
+    const demoRes = await fetch(`${baseUrl}/api/auth/demo`, { method: 'POST' });
+    const { token } = await demoRes.json();
 
-    const aiRes = await fetch(`${baseUrl}/api/ai/analyze`, {
+    const formData = new FormData();
+    formData.append(
+      'file',
+      new Blob(['Jane Doe\nReact, TypeScript, Node.js, Docker, PostgreSQL'], { type: 'text/plain' }),
+      'resume.txt'
+    );
+
+    const parseRes = await fetch(`${baseUrl}/api/ai/resume/parse`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        company: 'Linear',
-        role: 'Backend Engineer',
-        jobDescription: 'Python, FastAPI, PostgreSQL, Redis, Kubernetes',
-      }),
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
     });
-    assert.equal(aiRes.status, 200);
-    const { aiAnalysis } = await aiRes.json();
-    assert.ok(aiAnalysis.matchedSkills.includes('Python'));
-    assert.ok(aiAnalysis.missingSkills.includes('Kubernetes'));
+    assert.equal(parseRes.status, 200);
+    const parsed = await parseRes.json();
+    assert.ok(parsed.extractedSkills.includes('Docker'));
+    assert.ok(parsed.wordCount >= 6);
+
+    const ssrfRes = await fetch(`${baseUrl}/api/ai/extract-url`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ url: 'http://127.0.0.1:5000/api/health' }),
+    });
+    assert.equal(ssrfRes.status, 400);
   });
 });

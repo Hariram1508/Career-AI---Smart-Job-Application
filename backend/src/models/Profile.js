@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const profileSchema = new mongoose.Schema(
   {
-    key: { type: String, default: 'default', unique: true },
+    userId: { type: String, required: true, unique: true },
     fullName: { type: String, default: '' },
     headline: { type: String, default: '' },
     targetRole: { type: String, default: '' },
@@ -11,6 +11,7 @@ const profileSchema = new mongoose.Schema(
     resumeText: { type: String, default: '' },
     portfolioUrl: { type: String, default: '' },
     linkedinUrl: { type: String, default: '' },
+    weeklyGoal: { type: Number, default: 5, min: 1, max: 50 },
   },
   {
     timestamps: true,
@@ -18,7 +19,7 @@ const profileSchema = new mongoose.Schema(
       transform: (_doc, ret) => {
         delete ret._id;
         delete ret.__v;
-        delete ret.key;
+        delete ret.userId;
         return ret;
       },
     },

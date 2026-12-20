@@ -1,5 +1,7 @@
 import {
   ArrowRight,
+  CalendarClock,
+  Download,
   GripVertical,
   Kanban,
   MapPin,
@@ -23,6 +25,14 @@ const NEXT_STATUS = {
   interview: 'offer',
 };
 
+function escapeCsv(val) {
+  const str = String(val ?? '');
+  if (/[",\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function TrackerPanel({
   applications,
   viewMode,
@@ -32,6 +42,7 @@ export function TrackerPanel({
   onSelectApp,
   onQuickStatus,
   onOpenNew,
+  onToast,
 }) {
   const [draggingId, setDraggingId] = useState(null);
   const [dragOverCol, setDragOverCol] = useState(null);
@@ -52,6 +63,46 @@ export function TrackerPanel({
     if (app && app.status !== targetStatus) {
       onQuickStatus(app.id, targetStatus);
     }
+  }
+
+  function handleExportCsv() {
+    const headers = [
+      'Company',
+      'Role',
+      'Status',
+      'Priority',
+      'Work Mode',
+      'Location',
+      'Salary',
+      'Applied Date',
+      'Interview Date',
+      'Follow Up Date',
+      'AI Match %',
+      'Job URL',
+    ];
+    const rows = applications.map((a) => [
+      a.company,
+      a.role,
+      a.status,
+      a.priority,
+      a.workMode,
+      a.location,
+      a.salaryRange,
+      a.appliedDate,
+      a.interviewDate,
+      a.followUpDate,
+      a.aiAnalysis?.matchScore ?? '',
+      a.jobUrl,
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(escapeCsv).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `career-ai-applications-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    onToast('Exported applications to CSV');
   }
 
   return (
@@ -100,7 +151,17 @@ export function TrackerPanel({
           </select>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={handleExportCsv}
+            disabled={applications.length === 0}
+          >
+            <Download size={14} />
+            <span>Export CSV</span>
+          </button>
+
           <div className="view-toggle">
             <button
               type="button"
@@ -216,6 +277,26 @@ export function TrackerPanel({
                           {app.salaryRange && <span>• {app.salaryRange}</span>}
                         </div>
 
+                        {(app.interviewDate || app.followUpDate) && (
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 5,
+                              fontSize: 11,
+                              color: app.interviewDate ? 'var(--violet)' : 'var(--warning)',
+                              fontWeight: 600,
+                            }}
+                          >
+                            <CalendarClock size={12} />
+                            <span>
+                              {app.interviewDate
+                                ? `Interview: ${app.interviewDate}`
+                                : `Follow-up: ${app.followUpDate}`}
+                            </span>
+                          </div>
+                        )}
+
                         <div className="app-card-foot">
                           {typeof app.aiAnalysis?.matchScore === 'number' ? (
                             <span className={`score-pill ${scoreTierClass(app.aiAnalysis.matchScore)}`}>
@@ -270,7 +351,7 @@ export function TrackerPanel({
                 <th>Work Mode</th>
                 <th>Priority</th>
                 <th>AI Match</th>
-                <th>Applied Date</th>
+                <th>Interview / Follow-Up</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -338,7 +419,11 @@ export function TrackerPanel({
                       )}
                     </td>
                     <td style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-                      {app.appliedDate || '—'}
+                      {app.interviewDate
+                        ? `Interview: ${app.interviewDate}`
+                        : app.followUpDate
+                          ? `Follow-up: ${app.followUpDate}`
+                          : app.appliedDate || '—'}
                     </td>
                     <td>
                       <button

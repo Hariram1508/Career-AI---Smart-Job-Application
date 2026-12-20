@@ -1,40 +1,19 @@
 # Career AI — Smart Job Application Tracker & AI Copilot
 
-Career AI is a full-stack web application that combines a **Kanban & Table Job Application Tracker** with an **AI Career Copilot** for ATS resume matching, tailored cover letters, LinkedIn recruiter outreach DMs, and role-specific interview preparation.
+Career AI is a full-stack web application that combines a **Drag-and-Drop Kanban & Table Job Tracker** with an **AI Career Copilot** for PDF/DOCX resume parsing, ATS gap matching, tailored PDF resume export, cover letters, LinkedIn outreach DMs, and interactive mock interview coaching.
 
 ## Features
 
-- **Career Overview Dashboard**: Pipeline KPIs (total applications, active interviews, response rate, average AI match score) and a visual funnel breakdown.
-- **Job Tracker (Kanban Board + Table View)**: Track jobs across `Wishlist`, `Applied`, `Interview`, `Offer`, and `Rejected` stages with search, status/priority filtering, and quick stage transitions.
-- **AI Match & ATS Gap Analyzer**: Compare your Master Resume against any job description to get a `0–100%` match score, matched vs. missing skills, ATS recommendations, and rewritten resume bullet suggestions.
-- **1-Click Cover Letter & LinkedIn Cold DM**: Generate customized cover letters and recruiter outreach DMs in Professional, Enthusiastic, or Concise tones.
-- **AI Interview Prep**: Generate role-specific technical questions, behavioral STAR prompts with answer tips, and smart questions to ask interviewers.
-- **AI Career Workbench**: Test any job description standalone before saving it to your tracker.
-- **Zero-Friction Local Persistence + Optional MongoDB & Gemini/OpenAI**:
-  - Works out of the box using local JSON storage (`backend/data/career-ai-db.json`) and the built-in Local Career AI engine.
-  - Connect **MongoDB** by setting `MONGODB_URI` and **Gemini** or **OpenAI** by setting `GEMINI_API_KEY` or `OPENAI_API_KEY` in `backend/.env`.
-
-## Project Structure
-
-```text
-career-ai/
-├── backend/
-│   ├── src/
-│   │   ├── models/        # Mongoose schemas (Application, Profile)
-│   │   ├── routes/        # Express REST & AI endpoints
-│   │   ├── services/      # Storage abstraction & AI engine
-│   │   ├── app.js         # Express app factory
-│   │   └── server.js      # Server entrypoint
-│   ├── tests/             # Node built-in API integration tests
-│   └── .env.example
-└── frontend/
-    ├── src/
-    │   ├── components/    # Sidebar, Overview, Tracker, Drawer, Modal, AI Lab, Profile
-    │   ├── api.js         # Backend API client
-    │   ├── constants.js   # Pipeline & UI constants
-    │   └── App.jsx        # Root workspace
-    └── vite.config.js     # Dev proxy (/api -> http://localhost:5000)
-```
+- **Multi-User Auth & 1-Click Demo Workspace**: Sign up, log in with JWT-backed sessions, or launch the pre-seeded Demo Workspace in one click.
+- **Career Overview Dashboard**: Pipeline KPIs, editable **Weekly Application Goal** progress bar, **Upcoming Interviews & Follow-Up Reminders**, and **Cross-Job Skill Intelligence**.
+- **Drag-and-Drop Kanban + Table + CSV Export**: Track roles across `Wishlist`, `Applied`, `Interview`, `Offer`, and `Rejected`, filter/search, and export to CSV.
+- **Job URL Auto-Fill**: Paste a job posting URL in the Add Job modal to auto-extract company, role, and job description (with SSRF protection).
+- **PDF / DOCX / TXT Resume Parser**: Upload your existing resume in `My Resume & Profile` to extract text, auto-detect technical skills, and check ATS readiness.
+- **AI Match & Tailored ATS PDF Export**: Compare your resume against any job description (`0–100%` SVG score gauge, matched/missing skills, rewritten bullets) and print/save a tailored ATS resume PDF.
+- **Interactive Mock Interview Simulator**: Practice answers under generated technical & behavioral STAR questions and get instant AI scoring (`1–10`), strengths, coaching feedback, and sample upgrades.
+- **Zero-Friction Local Persistence + Optional MongoDB & Any LLM**:
+  - Works out of the box with local JSON persistence (`backend/data/career-ai-db.json`) and the built-in Local Career AI engine.
+  - Connect **MongoDB** (`MONGODB_URI`) and **Gemini** (`GEMINI_API_KEY`) or any OpenAI-compatible provider (`OPENAI_API_KEY` + optional `OPENAI_BASE_URL` for Groq/OpenRouter/Ollama) in `backend/.env`.
 
 ## Getting Started
 
@@ -45,8 +24,6 @@ cd backend
 npm install
 npm run dev
 ```
-
-*(Optional)* Copy `backend/.env.example` to `backend/.env` and add `MONGODB_URI`, `GEMINI_API_KEY`, or `OPENAI_API_KEY`.
 
 ### 2. Frontend Setup
 

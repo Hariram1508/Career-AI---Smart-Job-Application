@@ -1,10 +1,12 @@
 import { Moon, Plus, Sun } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { api } from './api';
+import { api, getStoredToken, setStoredToken } from './api';
 import { AiLabPanel } from './components/AiLabPanel';
 import { ApplicationDrawer } from './components/ApplicationDrawer';
 import { ApplicationModal } from './components/ApplicationModal';
+import { AuthScreen } from './components/AuthScreen';
 import { OverviewPanel } from './components/OverviewPanel';
+import { ResumePrintModal } from './components/ResumePrintModal';
 import { ResumeProfilePanel } from './components/ResumeProfilePanel';
 import { Sidebar } from './components/Sidebar';
 import { TrackerPanel } from './components/TrackerPanel';
@@ -12,11 +14,11 @@ import { TrackerPanel } from './components/TrackerPanel';
 const TAB_TITLES = {
   overview: {
     title: 'Career Overview',
-    subtitle: 'Your job search pipeline, AI readiness score, and cross-role skill intelligence.',
+    subtitle: 'Your job search pipeline, weekly goals, reminders, and skill intelligence.',
   },
   tracker: {
     title: 'Job Application Tracker',
-    subtitle: 'Drag cards across stages or open any role to launch AI copilot tools.',
+    subtitle: 'Drag cards across stages, export CSV, or launch AI copilot tools per role.',
   },
   lab: {
     title: 'AI Career Lab',
@@ -24,12 +26,14 @@ const TAB_TITLES = {
   },
   profile: {
     title: 'My Resume & Profile',
-    subtitle: 'Keep your master resume ATS-ready for instant matching across every application.',
+    subtitle: 'Upload PDF/DOCX resumes and keep your master profile ATS-ready.',
   },
 };
 
 export function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('career_ai_theme') || 'light');
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(() => !getStoredToken());
   const [activeTab, setActiveTab] = useState('overview');
   const [viewMode, setViewMode] = useState('board');
   const [applications, setApplications] = useState([]);
@@ -38,8 +42,9 @@ export function App() {
   const [engineStatus, setEngineStatus] = useState(null);
   const [filters, setFilters] = useState({ search: '', status: 'all', priority: 'all' });
   const [selectedAppState, setSelectedAppState] = useState(null);
+  const [printApp, setPrintApp] = useState(undefined);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
@@ -51,11 +56,44 @@ export function App() {
     setToast({ message, isError });
     setTimeout(() => {
       setToast((curr) => (curr?.message === message ? null : curr));
-    }, 3200);
+    }, 3400);
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    setStoredToken('');
+    setUser(null);
+    setApplications([]);
+    setStats(null);
+    setProfile(null);
+    setSelectedAppState(null);
+  }, []);
+
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) return;
+    let active = true;
+    api
+      .getMe()
+      .then((res) => {
+        if (active) setUser(res.user);
+      })
+      .catch(() => {
+        if (active) {
+          setStoredToken('');
+          setUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const refreshData = useCallback(
     async (activeFilters = filters) => {
+      if (!user) return;
       try {
         const [appsRes, statsRes, healthRes, profileRes] = await Promise.all([
           api.listApplications(activeFilters),
@@ -68,15 +106,20 @@ export function App() {
         setEngineStatus(healthRes);
         setProfile(profileRes.profile);
       } catch (err) {
-        showToast(err.message || 'Failed to load Career AI data', true);
+        if (err.status === 401) {
+          handleLogout();
+        } else {
+          showToast(err.message || 'Failed to load Career AI data', true);
+        }
       } finally {
         setLoading(false);
       }
     },
-    [filters, showToast]
+    [filters, user, handleLogout, showToast]
   );
 
   useEffect(() => {
+    if (!user) return;
     let active = true;
     Promise.all([
       api.listApplications(filters),
@@ -92,7 +135,10 @@ export function App() {
         setProfile(profileRes.profile);
       })
       .catch((err) => {
-        if (active) {
+        if (!active) return;
+        if (err.status === 401) {
+          handleLogout();
+        } else {
           showToast(err.message || 'Failed to load Career AI data', true);
         }
       })
@@ -103,7 +149,15 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [filters, showToast]);
+  }, [filters, user, handleLogout, showToast]);
+
+  function handleAuthenticated({ token, user: authedUser }) {
+    setStoredToken(token);
+    setLoading(true);
+    setUser(authedUser);
+    setAuthReady(true);
+    showToast(`Welcome, ${authedUser.name}!`);
+  }
 
   function openApplicationDrawer(app, drawerTab = 'details') {
     setSelectedAppState({ id: app.id, tab: drawerTab });
@@ -186,10 +240,34 @@ export function App() {
     try {
       const res = await api.updateProfile(payload);
       setProfile(res.profile);
+      await refreshData(filters);
       showToast('Master Resume & Profile saved');
     } catch (err) {
       showToast(err.message, true);
     }
+  }
+
+  if (!authReady) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
+        <div className="card" style={{ padding: 28 }}>
+          Restoring Career AI session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <AuthScreen onAuthenticated={handleAuthenticated} />
+        {toast && (
+          <div className={`toast ${toast.isError ? 'error' : ''}`} role="status">
+            {toast.message}
+          </div>
+        )}
+      </>
+    );
   }
 
   const headerInfo = TAB_TITLES[activeTab];
@@ -202,6 +280,8 @@ export function App() {
         totalApps={stats?.total ?? applications.length}
         engineStatus={engineStatus}
         profile={profile}
+        user={user}
+        onLogout={handleLogout}
         onOpenNew={() => setIsNewModalOpen(true)}
       />
 
@@ -260,6 +340,7 @@ export function App() {
                   onSelectApp={openApplicationDrawer}
                   onQuickStatus={(id, status) => handleUpdateApplication(id, { status })}
                   onOpenNew={() => setIsNewModalOpen(true)}
+                  onToast={showToast}
                 />
               )}
 
@@ -279,6 +360,7 @@ export function App() {
                   key={profile ? `${profile.fullName}-${profile.resumeText?.length || 0}` : 'empty'}
                   profile={profile}
                   onSave={handleSaveProfile}
+                  onOpenResumePrint={(app) => setPrintApp(app)}
                   onToast={showToast}
                 />
               )}
@@ -291,6 +373,7 @@ export function App() {
         <ApplicationModal
           onClose={() => setIsNewModalOpen(false)}
           onCreate={handleCreateApplication}
+          onToast={showToast}
         />
       )}
 
@@ -305,7 +388,16 @@ export function App() {
           onAnalyze={handleAnalyzeApplication}
           onGenerateOutreach={handleGenerateOutreach}
           onGeneratePrep={handleGeneratePrep}
+          onOpenResumePrint={(app) => setPrintApp(app)}
           onToast={showToast}
+        />
+      )}
+
+      {printApp !== undefined && (
+        <ResumePrintModal
+          profile={profile}
+          application={printApp}
+          onClose={() => setPrintApp(undefined)}
         />
       )}
 

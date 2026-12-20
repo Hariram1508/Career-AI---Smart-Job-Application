@@ -1212,3 +1212,135 @@ button {
     padding: 16px;
   }
 }
+
+/* Auth Screen */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 28px 18px;
+  background: linear-gradient(135deg, #0b1120 0%, #111b33 55%, #1e1b4b 100%);
+  color: #f8fafc;
+}
+
+.auth-grid {
+  width: 100%;
+  max-width: 1020px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.auth-card {
+  color: var(--text);
+  box-shadow: 0 24px 50px rgba(2, 6, 23, 0.45);
+}
+
+@media (max-width: 880px) {
+  .auth-grid {
+    grid-template-columns: 1fr;
+    max-width: 480px;
+  }
+}
+
+/* Printable Tailored ATS Resume */
+.resume-sheet {
+  padding: 32px 36px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.resume-sheet-head {
+  border-bottom: 2px solid #0f172a;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.resume-sheet-head h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.resume-sheet-sub {
+  font-size: 14px;
+  font-weight: 700;
+  color: #2563eb;
+  margin-top: 2px;
+}
+
+.resume-sheet-links {
+  font-size: 12px;
+  color: #475569;
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resume-sheet-sec {
+  margin-bottom: 16px;
+}
+
+.resume-sheet-sec h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #334155;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 4px;
+}
+
+.resume-sheet-sec p,
+.resume-sheet-sec ul {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.resume-sheet-sec ul {
+  padding-left: 18px;
+}
+
+.resume-sheet-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-overlay,
+  .print-overlay .print-modal,
+  .print-overlay .resume-sheet,
+  .print-overlay .resume-sheet * {
+    visibility: visible;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-overlay {
+    position: static;
+    background: #fff;
+    padding: 0;
+  }
+  .print-modal {
+    box-shadow: none;
+    border: none;
+    max-width: 100%;
+    max-height: none;
+    overflow: visible;
+  }
+  .resume-sheet {
+    padding: 0;
+  }
+}

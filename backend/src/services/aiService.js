@@ -105,7 +105,7 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function extractSkillsFromText(text) {
+export function extractSkillsFromText(text) {
   if (!text || !text.trim()) return [];
   const lower = text.toLowerCase();
   const found = new Set();
@@ -545,4 +545,113 @@ Return JSON with exact keys:
   }
 
   return localGenerateInterviewPrep(input);
+}
+
+function localEvaluateInterviewAnswer({
+  question = '',
+  focusArea = '',
+  userAnswer = '',
+  role = 'Software Engineer',
+  company = 'the company',
+}) {
+  const words = userAnswer.trim().split(/\s+/).filter(Boolean);
+  const wordCount = words.length;
+  const hasMetrics = /(\d+%|\d+\+|\$\d+|₹\d+|\d+x|\d+\s*(ms|sec|seconds|users|requests))/i.test(userAnswer);
+  const hasStructure = /(situation|task|action|result|because|first|then|finally|trade-off|measured|verified)/i.test(
+    userAnswer
+  );
+  const mentionedSkills = extractSkillsFromText(userAnswer);
+
+  let score = 4;
+  if (wordCount >= 25) score += 1;
+  if (wordCount >= 55) score += 2;
+  if (hasMetrics) score += 1.5;
+  if (hasStructure) score += 1;
+  if (mentionedSkills.length > 0) score += 0.5;
+  const finalScore = Math.max(2, Math.min(10, Math.round(score)));
+
+  const strengths = [];
+  const improvements = [];
+
+  if (wordCount >= 40) {
+    strengths.push('Good depth and concrete detail in your explanation.');
+  } else {
+    improvements.push('Expand your answer with a specific real-world example (aim for 4–6 concise sentences).');
+  }
+
+  if (hasMetrics) {
+    strengths.push('Strong use of measurable impact and numbers.');
+  } else {
+    improvements.push('Add at least one quantifiable outcome (latency ms, % improvement, error reduction, or user scale).');
+  }
+
+  if (hasStructure) {
+    strengths.push('Clear logical reasoning and cause-and-effect structure.');
+  } else {
+    improvements.push('Structure your response using STAR (Situation, Task, Action, Result) or Trade-off → Decision → Verification.');
+  }
+
+  if (mentionedSkills.length > 0) {
+    strengths.push(`Referenced relevant technologies (${mentionedSkills.slice(0, 4).join(', ')}).`);
+  } else if (focusArea) {
+    improvements.push(`Explicitly connect your answer to ${focusArea} concepts relevant to ${company}.`);
+  }
+
+  const sampleUpgrade = `In a ${role} project, we faced a bottleneck around ${focusArea || 'system reliability'}. I first profiled the root cause, evaluated two architectural options, and implemented a clean fix using ${
+    mentionedSkills[0] || 'targeted caching and validation'
+  }. After verifying with automated tests, we cut latency by ~35% and prevented regressions in CI.`;
+
+  return {
+    score: finalScore,
+    verdict: finalScore >= 8 ? 'Strong Answer' : finalScore >= 6 ? 'Solid — Polish Impact' : 'Needs More Depth',
+    strengths,
+    improvements,
+    sampleUpgrade,
+    provider: 'Local Career AI',
+    evaluatedAt: new Date().toISOString(),
+  };
+}
+
+export async function evaluateInterviewAnswer(input) {
+  if (!input?.userAnswer || !input.userAnswer.trim()) {
+    const err = new Error('Please write your practice answer before evaluating.');
+    err.status = 400;
+    throw err;
+  }
+
+  if (process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY) {
+    try {
+      const prompt = `Evaluate this candidate's mock interview answer.
+Company: ${input.company || 'Company'}
+Role: ${input.role || 'Role'}
+Focus Area: ${input.focusArea || 'General'}
+Question: ${input.question || ''}
+Candidate Answer: ${input.userAnswer}
+
+Return JSON with exact keys:
+- score: integer 1-10
+- verdict: short string ("Strong Answer" | "Solid — Polish Impact" | "Needs More Depth")
+- strengths: array of 2-3 concise strings
+- improvements: array of 2-3 actionable coaching strings
+- sampleUpgrade: concise upgraded 3-4 sentence answer tailored to the role`;
+
+      const res = await callExternalLLM(prompt);
+      if (res?.parsed) {
+        const numericScore = Math.max(1, Math.min(10, Math.round(Number(res.parsed.score) || 7)));
+        return {
+          score: numericScore,
+          verdict: String(res.parsed.verdict || (numericScore >= 8 ? 'Strong Answer' : 'Solid — Polish Impact')),
+          strengths: Array.isArray(res.parsed.strengths) ? res.parsed.strengths : [],
+          improvements: Array.isArray(res.parsed.improvements) ? res.parsed.improvements : [],
+          sampleUpgrade: String(res.parsed.sampleUpgrade || ''),
+          provider: res.provider,
+          evaluatedAt: new Date().toISOString(),
+        };
+      }
+    } catch (err) {
+      console.warn(`External LLM failed for evaluateInterviewAnswer (${err.message}), using Local Career AI.`);
+    }
+  }
+
+  return localEvaluateInterviewAnswer(input);
 }

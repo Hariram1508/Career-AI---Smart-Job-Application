@@ -1,16 +1,19 @@
 import { Router } from 'express';
 import {
   analyzeMatch,
+  evaluateInterviewAnswer,
   generateInterviewPrep,
   generateOutreach,
 } from '../services/aiService.js';
+import { requireAuth } from '../services/authService.js';
 
 export function createApplicationsRouter(storage) {
   const router = Router();
+  router.use(requireAuth);
 
-  router.get('/stats', async (_req, res, next) => {
+  router.get('/stats', async (req, res, next) => {
     try {
-      const stats = await storage.getStats();
+      const stats = await storage.getStats(req.user.id);
       res.json(stats);
     } catch (err) {
       next(err);
@@ -20,7 +23,7 @@ export function createApplicationsRouter(storage) {
   router.get('/', async (req, res, next) => {
     try {
       const { status, search, priority } = req.query;
-      const items = await storage.listApplications({ status, search, priority });
+      const items = await storage.listApplications(req.user.id, { status, search, priority });
       res.json({ applications: items });
     } catch (err) {
       next(err);
@@ -29,7 +32,7 @@ export function createApplicationsRouter(storage) {
 
   router.post('/', async (req, res, next) => {
     try {
-      const created = await storage.createApplication(req.body || {});
+      const created = await storage.createApplication(req.user.id, req.body || {});
       res.status(201).json({ application: created });
     } catch (err) {
       next(err);
@@ -38,7 +41,7 @@ export function createApplicationsRouter(storage) {
 
   router.get('/:id', async (req, res, next) => {
     try {
-      const item = await storage.getApplicationById(req.params.id);
+      const item = await storage.getApplicationById(req.user.id, req.params.id);
       if (!item) {
         return res.status(404).json({ error: 'Application not found.' });
       }
@@ -50,7 +53,7 @@ export function createApplicationsRouter(storage) {
 
   router.patch('/:id', async (req, res, next) => {
     try {
-      const updated = await storage.updateApplication(req.params.id, req.body || {});
+      const updated = await storage.updateApplication(req.user.id, req.params.id, req.body || {});
       if (!updated) {
         return res.status(404).json({ error: 'Application not found.' });
       }
@@ -62,7 +65,7 @@ export function createApplicationsRouter(storage) {
 
   router.delete('/:id', async (req, res, next) => {
     try {
-      const removed = await storage.deleteApplication(req.params.id);
+      const removed = await storage.deleteApplication(req.user.id, req.params.id);
       if (!removed) {
         return res.status(404).json({ error: 'Application not found.' });
       }
@@ -74,11 +77,11 @@ export function createApplicationsRouter(storage) {
 
   router.post('/:id/analyze', async (req, res, next) => {
     try {
-      const app = await storage.getApplicationById(req.params.id);
+      const app = await storage.getApplicationById(req.user.id, req.params.id);
       if (!app) {
         return res.status(404).json({ error: 'Application not found.' });
       }
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       const resumeText = req.body?.resumeText || profile.resumeText || '';
       const jobDescription = req.body?.jobDescription ?? app.jobDescription;
 
@@ -93,7 +96,7 @@ export function createApplicationsRouter(storage) {
         company: app.company,
       });
 
-      const updated = await storage.updateApplication(app.id, { aiAnalysis });
+      const updated = await storage.updateApplication(req.user.id, app.id, { aiAnalysis });
       res.json({ application: updated, aiAnalysis });
     } catch (err) {
       next(err);
@@ -102,11 +105,11 @@ export function createApplicationsRouter(storage) {
 
   router.post('/:id/outreach', async (req, res, next) => {
     try {
-      const app = await storage.getApplicationById(req.params.id);
+      const app = await storage.getApplicationById(req.user.id, req.params.id);
       if (!app) {
         return res.status(404).json({ error: 'Application not found.' });
       }
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       const resumeText = req.body?.resumeText || profile.resumeText || '';
       const tone = req.body?.tone || 'professional';
 
@@ -115,11 +118,11 @@ export function createApplicationsRouter(storage) {
         jobDescription: app.jobDescription,
         role: app.role,
         company: app.company,
-        candidateName: profile.fullName || 'Candidate',
+        candidateName: profile.fullName || req.user.name || 'Candidate',
         tone,
       });
 
-      const updated = await storage.updateApplication(app.id, {
+      const updated = await storage.updateApplication(req.user.id, app.id, {
         coverLetter: result.coverLetter,
         outreachMessage: result.outreachMessage,
       });
@@ -132,11 +135,11 @@ export function createApplicationsRouter(storage) {
 
   router.post('/:id/interview-prep', async (req, res, next) => {
     try {
-      const app = await storage.getApplicationById(req.params.id);
+      const app = await storage.getApplicationById(req.user.id, req.params.id);
       if (!app) {
         return res.status(404).json({ error: 'Application not found.' });
       }
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       const resumeText = req.body?.resumeText || profile.resumeText || '';
 
       const interviewPrep = await generateInterviewPrep({
@@ -146,8 +149,27 @@ export function createApplicationsRouter(storage) {
         company: app.company,
       });
 
-      const updated = await storage.updateApplication(app.id, { interviewPrep });
+      const updated = await storage.updateApplication(req.user.id, app.id, { interviewPrep });
       res.json({ application: updated, interviewPrep });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/evaluate-answer', async (req, res, next) => {
+    try {
+      const app = await storage.getApplicationById(req.user.id, req.params.id);
+      if (!app) {
+        return res.status(404).json({ error: 'Application not found.' });
+      }
+      const evaluation = await evaluateInterviewAnswer({
+        question: req.body?.question || '',
+        focusArea: req.body?.focusArea || '',
+        userAnswer: req.body?.userAnswer || '',
+        role: app.role,
+        company: app.company,
+      });
+      res.json({ evaluation });
     } catch (err) {
       next(err);
     }

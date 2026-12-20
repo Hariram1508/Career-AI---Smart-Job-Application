@@ -8,13 +8,28 @@ import Application, {
   WORK_MODE_VALUES,
 } from '../models/Application.js';
 import Profile from '../models/Profile.js';
+import User from '../models/User.js';
+import { hashPassword } from './authService.js';
 
-const DEFAULT_PROFILE = {
+export const DEMO_USER_ID = 'demo-user';
+export const DEMO_USER_EMAIL = 'demo@careerai.dev';
+
+const DEFAULT_DEMO_PROFILE = {
   fullName: 'Aarav Krishnan',
   headline: 'Full-Stack Developer | React, Node.js & AI Applications',
   targetRole: 'Full-Stack Software Engineer',
   yearsExperience: '2 years',
-  skills: ['React', 'JavaScript', 'TypeScript', 'Node.js', 'Express', 'MongoDB', 'REST API', 'Git', 'Tailwind CSS'],
+  skills: [
+    'React',
+    'JavaScript',
+    'TypeScript',
+    'Node.js',
+    'Express',
+    'MongoDB',
+    'REST API',
+    'Git',
+    'Tailwind CSS',
+  ],
   resumeText: `Aarav Krishnan
 Full-Stack Software Engineer | React, Node.js, Express, MongoDB
 
@@ -37,18 +52,32 @@ Backend: Node.js, Express, MongoDB, Mongoose, PostgreSQL, REST API, JWT
 Tools: Git, GitHub, Docker, Jest, Postman`,
   portfolioUrl: 'https://github.com/aarav-dev',
   linkedinUrl: 'https://linkedin.com/in/aarav-krishnan',
+  weeklyGoal: 5,
 };
 
-function createSeedApplications() {
-  const now = new Date();
-  const daysAgo = (days) => {
-    const d = new Date(now.getTime() - days * 86400000);
-    return d.toISOString();
+function createEmptyProfile(name = '') {
+  return {
+    fullName: name,
+    headline: '',
+    targetRole: '',
+    yearsExperience: '',
+    skills: [],
+    resumeText: '',
+    portfolioUrl: '',
+    linkedinUrl: '',
+    weeklyGoal: 5,
   };
+}
+
+function createSeedApplications(userId = DEMO_USER_ID) {
+  const now = new Date();
+  const offsetIso = (days) => new Date(now.getTime() + days * 86400000).toISOString();
+  const offsetDate = (days) => offsetIso(days).slice(0, 10);
 
   return [
     {
       id: crypto.randomUUID(),
+      userId,
       company: 'Stripe',
       role: 'Frontend Software Engineer',
       status: 'interview',
@@ -58,11 +87,15 @@ function createSeedApplications() {
       jobUrl: 'https://stripe.com/jobs',
       jobDescription:
         'We are looking for a Frontend Software Engineer proficient in React, TypeScript, CSS architecture, accessibility, performance optimization, REST APIs, and automated testing (Jest/Playwright). Experience with design systems and CI/CD pipelines is a strong plus.',
-      appliedDate: daysAgo(6).slice(0, 10),
+      appliedDate: offsetDate(-6),
+      interviewDate: offsetDate(2),
+      interviewStage: 'Technical UI Coding Round',
+      followUpDate: offsetDate(3),
       priority: 'high',
       contactName: 'Meera Nair',
       contactEmail: 'meera.recruiting@example.com',
-      notes: 'Completed recruiter screen. Technical UI coding round scheduled next week — focus on state management & accessibility.',
+      notes:
+        'Completed recruiter screen. Technical UI coding round scheduled — focus on state management & accessibility.',
       aiAnalysis: {
         matchScore: 82,
         readinessLabel: 'Strong Match',
@@ -76,7 +109,7 @@ function createSeedApplications() {
           'Architected accessible, reusable React + TypeScript dashboard components serving 15k+ MAU, cutting initial load time by 34%.',
         ],
         provider: 'Local Career AI',
-        analyzedAt: daysAgo(5),
+        analyzedAt: offsetIso(-5),
       },
       coverLetter: '',
       outreachMessage: '',
@@ -87,11 +120,12 @@ function createSeedApplications() {
         provider: '',
         generatedAt: '',
       },
-      createdAt: daysAgo(6),
-      updatedAt: daysAgo(2),
+      createdAt: offsetIso(-6),
+      updatedAt: offsetIso(-2),
     },
     {
       id: crypto.randomUUID(),
+      userId,
       company: 'Vercel',
       role: 'Full-Stack Product Engineer',
       status: 'applied',
@@ -101,7 +135,10 @@ function createSeedApplications() {
       jobUrl: 'https://vercel.com/careers',
       jobDescription:
         'Build high-craft developer tools and AI workflows with React, Next.js, TypeScript, Node.js, Edge Runtime, PostgreSQL, and LLM APIs. Strong focus on latency, DX, and clean product engineering.',
-      appliedDate: daysAgo(3).slice(0, 10),
+      appliedDate: offsetDate(-8),
+      interviewDate: '',
+      interviewStage: '',
+      followUpDate: offsetDate(0),
       priority: 'high',
       contactName: '',
       contactEmail: '',
@@ -116,11 +153,12 @@ function createSeedApplications() {
         provider: '',
         generatedAt: '',
       },
-      createdAt: daysAgo(3),
-      updatedAt: daysAgo(3),
+      createdAt: offsetIso(-8),
+      updatedAt: offsetIso(-8),
     },
     {
       id: crypto.randomUUID(),
+      userId,
       company: 'Razorpay',
       role: 'SDE-1 (Backend & APIs)',
       status: 'wishlist',
@@ -131,6 +169,9 @@ function createSeedApplications() {
       jobDescription:
         'Seeking a backend engineer experienced in Node.js, Express, PostgreSQL, Redis, microservices, Docker, Kubernetes, and payment webhooks with high reliability and observability.',
       appliedDate: '',
+      interviewDate: '',
+      interviewStage: '',
+      followUpDate: '',
       priority: 'medium',
       contactName: '',
       contactEmail: '',
@@ -145,8 +186,8 @@ function createSeedApplications() {
         provider: '',
         generatedAt: '',
       },
-      createdAt: daysAgo(1),
-      updatedAt: daysAgo(1),
+      createdAt: offsetIso(-1),
+      updatedAt: offsetIso(-1),
     },
   ];
 }
@@ -203,6 +244,9 @@ export function sanitizeApplicationInput(payload, { partial = false } = {}) {
     'jobUrl',
     'jobDescription',
     'appliedDate',
+    'interviewDate',
+    'interviewStage',
+    'followUpDate',
     'contactName',
     'contactEmail',
     'notes',
@@ -239,6 +283,70 @@ export function sanitizeApplicationInput(payload, { partial = false } = {}) {
   return { data, errors };
 }
 
+function buildReminders(apps) {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const reminders = [];
+
+  for (const app of apps) {
+    if (app.interviewDate && !['rejected', 'offer'].includes(app.status)) {
+      const daysUntil = Math.round(
+        (new Date(app.interviewDate) - new Date(todayStr)) / 86400000
+      );
+      if (daysUntil >= -1 && daysUntil <= 14) {
+        reminders.push({
+          id: `${app.id}-interview`,
+          applicationId: app.id,
+          company: app.company,
+          role: app.role,
+          type: 'interview',
+          dueDate: app.interviewDate,
+          label: app.interviewStage || 'Interview Round',
+          urgency: daysUntil <= 1 ? 'high' : 'medium',
+          daysUntil,
+        });
+      }
+    }
+
+    if (app.followUpDate && !['rejected', 'offer'].includes(app.status)) {
+      const daysUntil = Math.round(
+        (new Date(app.followUpDate) - new Date(todayStr)) / 86400000
+      );
+      if (daysUntil <= 3) {
+        reminders.push({
+          id: `${app.id}-followup`,
+          applicationId: app.id,
+          company: app.company,
+          role: app.role,
+          type: 'followup',
+          dueDate: app.followUpDate,
+          label: daysUntil < 0 ? 'Follow-up overdue' : daysUntil === 0 ? 'Follow-up due today' : 'Follow-up soon',
+          urgency: daysUntil <= 0 ? 'high' : 'low',
+          daysUntil,
+        });
+      }
+    } else if (app.status === 'applied' && app.appliedDate) {
+      const daysSince = Math.round(
+        (new Date(todayStr) - new Date(app.appliedDate)) / 86400000
+      );
+      if (daysSince >= 7) {
+        reminders.push({
+          id: `${app.id}-stale`,
+          applicationId: app.id,
+          company: app.company,
+          role: app.role,
+          type: 'stale',
+          dueDate: app.appliedDate,
+          label: `Applied ${daysSince}d ago — send a follow-up`,
+          urgency: 'medium',
+          daysUntil: 0,
+        });
+      }
+    }
+  }
+
+  return reminders.sort((a, b) => a.daysUntil - b.daysUntil).slice(0, 6);
+}
+
 export function createStorageService(options = {}) {
   const dataFilePath =
     options.dataFilePath || path.resolve(process.cwd(), 'data', 'career-ai-db.json');
@@ -246,11 +354,34 @@ export function createStorageService(options = {}) {
   let mode = 'json';
   let writeLock = Promise.resolve();
 
+  function createInitialJsonStore() {
+    if (!seedOnInit) {
+      return { users: [], profiles: {}, applications: [] };
+    }
+    return {
+      users: [
+        {
+          id: DEMO_USER_ID,
+          name: 'Aarav Krishnan',
+          email: DEMO_USER_EMAIL,
+          passwordHash: hashPassword('demo1234'),
+          isDemo: true,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      profiles: {
+        [DEMO_USER_ID]: { ...DEFAULT_DEMO_PROFILE },
+      },
+      applications: createSeedApplications(DEMO_USER_ID),
+    };
+  }
+
   async function init({ mongoUri } = {}) {
     if (mongoUri) {
       try {
         await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 4000 });
         mode = 'mongodb';
+        await ensureDemoUser();
         return { mode };
       } catch (err) {
         console.warn(`MongoDB connection unavailable (${err.message}). Falling back to JSON store.`);
@@ -267,10 +398,7 @@ export function createStorageService(options = {}) {
     try {
       await fs.access(dataFilePath);
     } catch {
-      const initial = {
-        profile: { ...DEFAULT_PROFILE },
-        applications: seedOnInit ? createSeedApplications() : [],
-      };
+      const initial = createInitialJsonStore();
       await fs.writeFile(dataFilePath, JSON.stringify(initial, null, 2), 'utf8');
     }
   }
@@ -279,10 +407,33 @@ export function createStorageService(options = {}) {
     await ensureJsonStore();
     const raw = await fs.readFile(dataFilePath, 'utf8');
     const parsed = JSON.parse(raw);
-    return {
-      profile: parsed.profile || { ...DEFAULT_PROFILE },
-      applications: Array.isArray(parsed.applications) ? parsed.applications : [],
-    };
+
+    // Migrate legacy single-user JSON format smoothly if present
+    let users = Array.isArray(parsed.users) ? parsed.users : [];
+    let profiles = parsed.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {};
+    let applications = Array.isArray(parsed.applications) ? parsed.applications : [];
+
+    if (!parsed.users && seedOnInit) {
+      users = [
+        {
+          id: DEMO_USER_ID,
+          name: parsed.profile?.fullName || 'Aarav Krishnan',
+          email: DEMO_USER_EMAIL,
+          passwordHash: hashPassword('demo1234'),
+          isDemo: true,
+          createdAt: new Date().toISOString(),
+        },
+      ];
+      profiles = {
+        [DEMO_USER_ID]: parsed.profile || { ...DEFAULT_DEMO_PROFILE },
+      };
+      applications = applications.map((a) => ({
+        ...a,
+        userId: a.userId || DEMO_USER_ID,
+      }));
+    }
+
+    return { users, profiles, applications };
   }
 
   async function writeJsonStore(updater) {
@@ -302,19 +453,138 @@ export function createStorageService(options = {}) {
     return mode;
   }
 
-  async function listApplications({ status, search, priority } = {}) {
+  async function findUserByEmail(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return null;
+    if (mode === 'mongodb') {
+      const doc = await User.findOne({ email: cleanEmail });
+      if (!doc) return null;
+      return {
+        id: doc._id.toString(),
+        name: doc.name,
+        email: doc.email,
+        passwordHash: doc.passwordHash,
+        isDemo: doc.isDemo,
+      };
+    }
+    const store = await readJsonStore();
+    return store.users.find((u) => u.email === cleanEmail) || null;
+  }
+
+  async function findUserById(id) {
+    if (mode === 'mongodb') {
+      if (!mongoose.isValidObjectId(id)) return null;
+      const doc = await User.findById(id);
+      return doc ? doc.toJSON() : null;
+    }
+    const store = await readJsonStore();
+    const user = store.users.find((u) => u.id === id);
+    if (!user) return null;
+    const { passwordHash: _ignored, ...safe } = user;
+    return safe;
+  }
+
+  async function createUser({ name, email, passwordHash, isDemo = false }) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanName = String(name || '').trim();
+
+    if (mode === 'mongodb') {
+      const created = await User.create({
+        name: cleanName,
+        email: cleanEmail,
+        passwordHash,
+        isDemo,
+      });
+      const userJson = created.toJSON();
+      await Profile.create({ userId: userJson.id, ...createEmptyProfile(cleanName) });
+      return userJson;
+    }
+
+    const userRecord = {
+      id: isDemo ? DEMO_USER_ID : crypto.randomUUID(),
+      name: cleanName,
+      email: cleanEmail,
+      passwordHash,
+      isDemo,
+      createdAt: new Date().toISOString(),
+    };
+
+    await writeJsonStore((store) => ({
+      ...store,
+      users: [...store.users, userRecord],
+      profiles: {
+        ...store.profiles,
+        [userRecord.id]: isDemo ? { ...DEFAULT_DEMO_PROFILE } : createEmptyProfile(cleanName),
+      },
+    }));
+
+    const { passwordHash: _ignored, ...safe } = userRecord;
+    return safe;
+  }
+
+  async function ensureDemoUser() {
+    if (mode === 'mongodb') {
+      let existing = await User.findOne({ email: DEMO_USER_EMAIL });
+      if (!existing) {
+        existing = await User.create({
+          name: 'Aarav Krishnan',
+          email: DEMO_USER_EMAIL,
+          passwordHash: hashPassword('demo1234'),
+          isDemo: true,
+        });
+        const uid = existing._id.toString();
+        await Profile.create({ userId: uid, ...DEFAULT_DEMO_PROFILE });
+        const seeds = createSeedApplications(uid).map(({ id: _id, ...rest }) => rest);
+        await Application.insertMany(seeds);
+      }
+      return existing.toJSON();
+    }
+
+    const store = await readJsonStore();
+    let demo = store.users.find((u) => u.email === DEMO_USER_EMAIL);
+    if (!demo) {
+      await writeJsonStore((curr) => ({
+        ...curr,
+        users: [
+          ...curr.users,
+          {
+            id: DEMO_USER_ID,
+            name: 'Aarav Krishnan',
+            email: DEMO_USER_EMAIL,
+            passwordHash: hashPassword('demo1234'),
+            isDemo: true,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        profiles: {
+          ...curr.profiles,
+          [DEMO_USER_ID]: curr.profiles[DEMO_USER_ID] || { ...DEFAULT_DEMO_PROFILE },
+        },
+        applications:
+          curr.applications.some((a) => a.userId === DEMO_USER_ID)
+            ? curr.applications
+            : [...createSeedApplications(DEMO_USER_ID), ...curr.applications],
+      }));
+      const refreshed = await readJsonStore();
+      demo = refreshed.users.find((u) => u.email === DEMO_USER_EMAIL);
+    }
+    const { passwordHash: _ignored, ...safe } = demo;
+    return safe;
+  }
+
+  async function listApplications(userId, { status, search, priority } = {}) {
     let items;
     if (mode === 'mongodb') {
-      const query = {};
+      const query = { userId };
       if (status && status !== 'all') query.status = status;
       if (priority && priority !== 'all') query.priority = priority;
       const docs = await Application.find(query).sort({ updatedAt: -1 });
       items = docs.map((d) => d.toJSON());
     } else {
       const store = await readJsonStore();
-      items = [...store.applications].sort(
-        (a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)
-      );
+      items = store.applications
+        .filter((item) => item.userId === userId)
+        .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
       if (status && status !== 'all') {
         items = items.filter((item) => item.status === status);
       }
@@ -337,17 +607,17 @@ export function createStorageService(options = {}) {
     return items;
   }
 
-  async function getApplicationById(id) {
+  async function getApplicationById(userId, id) {
     if (mode === 'mongodb') {
       if (!mongoose.isValidObjectId(id)) return null;
-      const doc = await Application.findById(id);
+      const doc = await Application.findOne({ _id: id, userId });
       return doc ? doc.toJSON() : null;
     }
     const store = await readJsonStore();
-    return store.applications.find((item) => item.id === id) || null;
+    return store.applications.find((item) => item.id === id && item.userId === userId) || null;
   }
 
-  async function createApplication(payload) {
+  async function createApplication(userId, payload) {
     const { data, errors } = sanitizeApplicationInput(payload, { partial: false });
     if (errors.length) {
       const err = new Error(errors.join(' '));
@@ -356,13 +626,14 @@ export function createStorageService(options = {}) {
     }
 
     if (mode === 'mongodb') {
-      const created = await Application.create(data);
+      const created = await Application.create({ ...data, userId });
       return created.toJSON();
     }
 
     const now = new Date().toISOString();
     const record = {
       id: crypto.randomUUID(),
+      userId,
       ...data,
       createdAt: now,
       updatedAt: now,
@@ -376,7 +647,7 @@ export function createStorageService(options = {}) {
     return record;
   }
 
-  async function updateApplication(id, payload) {
+  async function updateApplication(userId, id, payload) {
     const { data, errors } = sanitizeApplicationInput(payload, { partial: true });
     if (errors.length) {
       const err = new Error(errors.join(' '));
@@ -386,7 +657,7 @@ export function createStorageService(options = {}) {
 
     if (mode === 'mongodb') {
       if (!mongoose.isValidObjectId(id)) return null;
-      const updated = await Application.findByIdAndUpdate(id, data, {
+      const updated = await Application.findOneAndUpdate({ _id: id, userId }, data, {
         new: true,
         runValidators: true,
       });
@@ -395,7 +666,7 @@ export function createStorageService(options = {}) {
 
     let updatedRecord = null;
     await writeJsonStore((store) => {
-      const idx = store.applications.findIndex((item) => item.id === id);
+      const idx = store.applications.findIndex((item) => item.id === id && item.userId === userId);
       if (idx === -1) return store;
       updatedRecord = {
         ...store.applications[idx],
@@ -410,25 +681,27 @@ export function createStorageService(options = {}) {
     return updatedRecord;
   }
 
-  async function deleteApplication(id) {
+  async function deleteApplication(userId, id) {
     if (mode === 'mongodb') {
       if (!mongoose.isValidObjectId(id)) return false;
-      const deleted = await Application.findByIdAndDelete(id);
+      const deleted = await Application.findOneAndDelete({ _id: id, userId });
       return Boolean(deleted);
     }
 
     let removed = false;
     await writeJsonStore((store) => {
       const before = store.applications.length;
-      const nextApps = store.applications.filter((item) => item.id !== id);
+      const nextApps = store.applications.filter(
+        (item) => !(item.id === id && item.userId === userId)
+      );
       removed = nextApps.length < before;
       return { ...store, applications: nextApps };
     });
     return removed;
   }
 
-  async function getStats() {
-    const apps = await listApplications();
+  async function getStats(userId) {
+    const [apps, profile] = await Promise.all([listApplications(userId), getProfile(userId)]);
     const byStatus = {
       wishlist: 0,
       applied: 0,
@@ -439,6 +712,8 @@ export function createStorageService(options = {}) {
 
     let scoredCount = 0;
     let scoreSum = 0;
+    let weeklyAppliedCount = 0;
+    const weekAgoMs = Date.now() - 7 * 86400000;
     const matchedCounts = new Map();
     const missingCounts = new Map();
 
@@ -456,6 +731,10 @@ export function createStorageService(options = {}) {
       }
       for (const skill of app.aiAnalysis?.missingSkills || []) {
         missingCounts.set(skill, (missingCounts.get(skill) || 0) + 1);
+      }
+      const refDate = app.appliedDate ? new Date(app.appliedDate).getTime() : new Date(app.createdAt).getTime();
+      if (app.status !== 'wishlist' && refDate >= weekAgoMs) {
+        weeklyAppliedCount += 1;
       }
     }
 
@@ -477,24 +756,29 @@ export function createStorageService(options = {}) {
       responseRate,
       avgMatchScore,
       scoredCount,
+      weeklyAppliedCount,
+      weeklyGoal: Number(profile.weeklyGoal) || 5,
+      reminders: buildReminders(apps),
       topMatchedSkills: sortCounts(matchedCounts),
       topMissingSkills: sortCounts(missingCounts),
     };
   }
 
-  async function getProfile() {
+  async function getProfile(userId) {
     if (mode === 'mongodb') {
-      let doc = await Profile.findOne({ key: 'default' });
+      let doc = await Profile.findOne({ userId });
       if (!doc) {
-        doc = await Profile.create({ key: 'default', ...DEFAULT_PROFILE });
+        const user = await findUserById(userId);
+        const base = user?.isDemo ? DEFAULT_DEMO_PROFILE : createEmptyProfile(user?.name || '');
+        doc = await Profile.create({ userId, ...base });
       }
       return doc.toJSON();
     }
     const store = await readJsonStore();
-    return store.profile;
+    return store.profiles[userId] || createEmptyProfile();
   }
 
-  async function updateProfile(payload) {
+  async function updateProfile(userId, payload) {
     const skills = Array.isArray(payload.skills)
       ? payload.skills.map((s) => String(s).trim()).filter(Boolean)
       : typeof payload.skills === 'string'
@@ -502,6 +786,11 @@ export function createStorageService(options = {}) {
             .split(',')
             .map((s) => s.trim())
             .filter(Boolean)
+        : undefined;
+
+    const parsedGoal =
+      payload.weeklyGoal !== undefined
+        ? Math.max(1, Math.min(50, Number(payload.weeklyGoal) || 5))
         : undefined;
 
     const patch = {
@@ -515,11 +804,12 @@ export function createStorageService(options = {}) {
       ...(payload.resumeText !== undefined && { resumeText: String(payload.resumeText) }),
       ...(payload.portfolioUrl !== undefined && { portfolioUrl: String(payload.portfolioUrl).trim() }),
       ...(payload.linkedinUrl !== undefined && { linkedinUrl: String(payload.linkedinUrl).trim() }),
+      ...(parsedGoal !== undefined && { weeklyGoal: parsedGoal }),
     };
 
     if (mode === 'mongodb') {
       const updated = await Profile.findOneAndUpdate(
-        { key: 'default' },
+        { userId },
         { $set: patch },
         { new: true, upsert: true }
       );
@@ -528,8 +818,15 @@ export function createStorageService(options = {}) {
 
     let nextProfile;
     await writeJsonStore((store) => {
-      nextProfile = { ...store.profile, ...patch };
-      return { ...store, profile: nextProfile };
+      const existing = store.profiles[userId] || createEmptyProfile();
+      nextProfile = { ...existing, ...patch };
+      return {
+        ...store,
+        profiles: {
+          ...store.profiles,
+          [userId]: nextProfile,
+        },
+      };
     });
     return nextProfile;
   }
@@ -537,6 +834,10 @@ export function createStorageService(options = {}) {
   return {
     init,
     getMode,
+    findUserByEmail,
+    findUserById,
+    createUser,
+    ensureDemoUser,
     listApplications,
     getApplicationById,
     createApplication,

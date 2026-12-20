@@ -4,11 +4,21 @@ import {
   FileText,
   Kanban,
   LayoutDashboard,
+  LogOut,
   Plus,
   Sparkles,
 } from 'lucide-react';
 
-export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, profile, onOpenNew }) {
+export function Sidebar({
+  activeTab,
+  onSelectTab,
+  totalApps,
+  engineStatus,
+  profile,
+  user,
+  onLogout,
+  onOpenNew,
+}) {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'tracker', label: 'Job Tracker', icon: Kanban, badge: totalApps },
@@ -57,14 +67,15 @@ export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, profi
       </div>
 
       <div className="sidebar-footer">
-        {profile?.fullName && (
+        <div className="engine-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div
-            className="engine-card"
-            style={{ cursor: 'pointer' }}
+            style={{ minWidth: 0, cursor: 'pointer' }}
             onClick={() => onSelectTab('profile')}
             title="Edit Master Resume & Profile"
           >
-            <div style={{ fontWeight: 700, color: '#fff', fontSize: 12.5 }}>{profile.fullName}</div>
+            <div style={{ fontWeight: 700, color: '#fff', fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {profile?.fullName || user?.name || 'Candidate'}
+            </div>
             <div
               style={{
                 fontSize: 11,
@@ -74,10 +85,27 @@ export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, profi
                 textOverflow: 'ellipsis',
               }}
             >
-              {profile.targetRole || profile.headline || 'Edit Profile'}
+              {user?.isDemo ? 'Demo Workspace' : user?.email || 'Signed in'}
             </div>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={onLogout}
+            title="Sign out"
+            aria-label="Sign out"
+            style={{
+              border: '1px solid rgba(148,163,184,0.2)',
+              background: 'rgba(255,255,255,0.06)',
+              color: '#cbd5e1',
+              borderRadius: 8,
+              padding: 6,
+              display: 'grid',
+              placeItems: 'center',
+            }}
+          >
+            <LogOut size={14} />
+          </button>
+        </div>
 
         <div className="engine-card">
           <div

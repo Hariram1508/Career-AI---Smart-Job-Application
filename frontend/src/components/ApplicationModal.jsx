@@ -1,5 +1,6 @@
-import { Sparkles, X } from 'lucide-react';
+import { Link2, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
+import { api } from '../api';
 import { PRIORITIES, STATUS_META, WORK_MODES } from '../constants';
 
 const INITIAL_FORM = {
@@ -11,6 +12,9 @@ const INITIAL_FORM = {
   salaryRange: '',
   jobUrl: '',
   appliedDate: new Date().toISOString().slice(0, 10),
+  interviewDate: '',
+  interviewStage: '',
+  followUpDate: '',
   priority: 'medium',
   contactName: '',
   contactEmail: '',
@@ -18,11 +22,35 @@ const INITIAL_FORM = {
   notes: '',
 };
 
-export function ApplicationModal({ onClose, onCreate }) {
+export function ApplicationModal({ onClose, onCreate, onToast }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [autoAnalyze, setAutoAnalyze] = useState(true);
+  const [extracting, setExtracting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  async function handleAutoFillUrl() {
+    if (!form.jobUrl.trim()) {
+      setError('Paste a job posting URL first to auto-fill.');
+      return;
+    }
+    setExtracting(true);
+    setError('');
+    try {
+      const { extracted } = await api.extractJobUrl(form.jobUrl.trim());
+      setForm((prev) => ({
+        ...prev,
+        company: prev.company || extracted.company || '',
+        role: prev.role || extracted.role || '',
+        jobDescription: prev.jobDescription || extracted.jobDescription || '',
+      }));
+      onToast?.('Auto-filled details from job URL');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExtracting(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -49,7 +77,7 @@ export function ApplicationModal({ onClose, onCreate }) {
           <div>
             <h2>Add Job Application</h2>
             <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-              Track a role and optionally run AI resume matching right away.
+              Paste a job URL to auto-fill or enter details manually.
             </div>
           </div>
           <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Close modal">
@@ -74,6 +102,28 @@ export function ApplicationModal({ onClose, onCreate }) {
           )}
 
           <div className="form-grid">
+            <div className="form-full">
+              <label className="field-label">Job Posting URL (Optional Auto-Fill)</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  className="input"
+                  placeholder="https://careers.company.com/job/..."
+                  value={form.jobUrl}
+                  onChange={(e) => setForm({ ...form, jobUrl: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ whiteSpace: 'nowrap' }}
+                  disabled={extracting}
+                  onClick={handleAutoFillUrl}
+                >
+                  <Link2 size={14} />
+                  <span>{extracting ? 'Fetching...' : 'Auto-Fill'}</span>
+                </button>
+              </div>
+            </div>
+
             <div>
               <label className="field-label">Company *</label>
               <input
@@ -171,13 +221,23 @@ export function ApplicationModal({ onClose, onCreate }) {
               />
             </div>
 
-            <div className="form-full">
-              <label className="field-label">Job Posting URL</label>
+            <div>
+              <label className="field-label">Interview Date (Optional)</label>
               <input
+                type="date"
                 className="input"
-                placeholder="https://..."
-                value={form.jobUrl}
-                onChange={(e) => setForm({ ...form, jobUrl: e.target.value })}
+                value={form.interviewDate}
+                onChange={(e) => setForm({ ...form, interviewDate: e.target.value })}
+              />
+            </div>
+
+            <div>
+              <label className="field-label">Follow-Up Reminder Date</label>
+              <input
+                type="date"
+                className="input"
+                value={form.followUpDate}
+                onChange={(e) => setForm({ ...form, followUpDate: e.target.value })}
               />
             </div>
 

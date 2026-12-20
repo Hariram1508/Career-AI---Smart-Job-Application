@@ -1,5 +1,6 @@
-import { CheckCircle2, Circle, Save, Upload } from 'lucide-react';
+import { CheckCircle2, Circle, Printer, Save, Upload } from 'lucide-react';
 import { useState } from 'react';
+import { api } from '../api';
 
 function createInitialForm(profile) {
   return {
@@ -10,12 +11,14 @@ function createInitialForm(profile) {
     skillsText: Array.isArray(profile?.skills) ? profile.skills.join(', ') : '',
     portfolioUrl: profile?.portfolioUrl || '',
     linkedinUrl: profile?.linkedinUrl || '',
+    weeklyGoal: profile?.weeklyGoal || 5,
     resumeText: profile?.resumeText || '',
   };
 }
 
-export function ResumeProfilePanel({ profile, onSave, onToast }) {
+export function ResumeProfilePanel({ profile, onSave, onOpenResumePrint, onToast }) {
   const [form, setForm] = useState(() => createInitialForm(profile));
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const parsedSkills = form.skillsText
@@ -49,9 +52,24 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
   async function handleFileUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
-    setForm((prev) => ({ ...prev, resumeText: text }));
-    onToast(`Loaded ${file.name} into resume editor`);
+    setUploading(true);
+    try {
+      const parsed = await api.parseResumeFile(file);
+      const mergedSkills = Array.from(new Set([...parsedSkills, ...(parsed.extractedSkills || [])]));
+      setForm((prev) => ({
+        ...prev,
+        resumeText: parsed.text,
+        skillsText: mergedSkills.join(', '),
+      }));
+      onToast(
+        `Parsed ${parsed.fileName} (${parsed.wordCount} words, ${parsed.extractedSkills.length} skills detected)`
+      );
+    } catch (err) {
+      onToast(err.message, true);
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
   }
 
   async function handleSubmit(e) {
@@ -66,6 +84,7 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
         skills: parsedSkills,
         portfolioUrl: form.portfolioUrl,
         linkedinUrl: form.linkedinUrl,
+        weeklyGoal: Number(form.weeklyGoal) || 5,
         resumeText: form.resumeText,
       });
     } finally {
@@ -80,13 +99,19 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
           <div>
             <h2>Master Resume &amp; Candidate Profile</h2>
             <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-              Powering all AI Match checks, Cover Letters, and Interview Prep.
+              Upload a PDF, DOCX, or TXT resume to auto-extract text &amp; skills.
             </div>
           </div>
-          <button type="submit" className="btn btn-primary" disabled={saving}>
-            <Save size={15} />
-            <span>{saving ? 'Saving...' : 'Save Profile'}</span>
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-sm" onClick={() => onOpenResumePrint(null)}>
+              <Printer size={14} />
+              <span>Export PDF</span>
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              <Save size={15} />
+              <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="panel-body">
@@ -116,6 +141,17 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
               />
             </div>
             <div>
+              <label className="field-label">Weekly Application Goal</label>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                className="input"
+                value={form.weeklyGoal}
+                onChange={(e) => setForm({ ...form, weeklyGoal: e.target.value })}
+              />
+            </div>
+            <div>
               <label className="field-label">Experience</label>
               <input
                 className="input"
@@ -132,7 +168,7 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
                 onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
               />
             </div>
-            <div>
+            <div className="form-full">
               <label className="field-label">LinkedIn URL</label>
               <input
                 className="input"
@@ -164,11 +200,12 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
                 </label>
                 <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
                   <Upload size={14} />
-                  <span>Import .txt / .md</span>
+                  <span>{uploading ? 'Parsing...' : 'Upload PDF / DOCX / TXT'}</span>
                   <input
                     type="file"
-                    accept=".txt,.md"
+                    accept=".pdf,.docx,.txt,.md"
                     style={{ display: 'none' }}
+                    disabled={uploading}
                     onChange={handleFileUpload}
                   />
                 </label>
@@ -178,7 +215,7 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
                 style={{ minHeight: 280, fontFamily: 'var(--font-mono)', fontSize: 12.5 }}
                 value={form.resumeText}
                 onChange={(e) => setForm({ ...form, resumeText: e.target.value })}
-                placeholder="Paste your full resume content here..."
+                placeholder="Paste your full resume or upload a PDF/DOCX file above..."
               />
             </div>
           </div>
@@ -233,7 +270,7 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
                 ))
               ) : (
                 <span style={{ fontSize: 12.5, color: 'var(--text-soft)' }}>
-                  Add comma-separated skills on the left to preview your skill tags.
+                  Upload a resume or enter comma-separated skills to preview your skill tags.
                 </span>
               )}
             </div>

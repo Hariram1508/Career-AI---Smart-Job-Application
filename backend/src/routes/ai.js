@@ -1,10 +1,19 @@
 import { Router } from 'express';
+import multer from 'multer';
 import {
   analyzeMatch,
+  evaluateInterviewAnswer,
   generateInterviewPrep,
   generateOutreach,
   getAiEngineStatus,
 } from '../services/aiService.js';
+import { requireAuth } from '../services/authService.js';
+import { extractJobFromUrl, parseResumeFile } from '../services/parserService.js';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 export function createAiRouter(storage) {
   const router = Router();
@@ -16,9 +25,11 @@ export function createAiRouter(storage) {
     });
   });
 
-  router.get('/profile', async (_req, res, next) => {
+  router.use(requireAuth);
+
+  router.get('/profile', async (req, res, next) => {
     try {
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       res.json({ profile });
     } catch (err) {
       next(err);
@@ -27,8 +38,27 @@ export function createAiRouter(storage) {
 
   router.put('/profile', async (req, res, next) => {
     try {
-      const profile = await storage.updateProfile(req.body || {});
+      const profile = await storage.updateProfile(req.user.id, req.body || {});
       res.json({ profile });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/resume/parse', upload.single('file'), async (req, res, next) => {
+    try {
+      const parsed = await parseResumeFile(req.file);
+      res.json(parsed);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/extract-url', async (req, res, next) => {
+    try {
+      const url = String(req.body?.url || '').trim();
+      const extracted = await extractJobFromUrl(url);
+      res.json({ extracted });
     } catch (err) {
       next(err);
     }
@@ -36,7 +66,7 @@ export function createAiRouter(storage) {
 
   router.post('/analyze', async (req, res, next) => {
     try {
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       const resumeText = req.body?.resumeText || profile.resumeText || '';
       const jobDescription = req.body?.jobDescription || '';
       const role = req.body?.role || 'Target Role';
@@ -57,7 +87,7 @@ export function createAiRouter(storage) {
 
   router.post('/outreach', async (req, res, next) => {
     try {
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       const resumeText = req.body?.resumeText || profile.resumeText || '';
       const jobDescription = req.body?.jobDescription || '';
       const role = req.body?.role || 'Software Engineer';
@@ -73,7 +103,7 @@ export function createAiRouter(storage) {
         jobDescription,
         role,
         company,
-        candidateName: req.body?.candidateName || profile.fullName || 'Candidate',
+        candidateName: req.body?.candidateName || profile.fullName || req.user.name || 'Candidate',
         tone,
       });
 
@@ -85,7 +115,7 @@ export function createAiRouter(storage) {
 
   router.post('/interview-prep', async (req, res, next) => {
     try {
-      const profile = await storage.getProfile();
+      const profile = await storage.getProfile(req.user.id);
       const resumeText = req.body?.resumeText || profile.resumeText || '';
       const jobDescription = req.body?.jobDescription || '';
       const role = req.body?.role || 'Software Engineer';
@@ -99,6 +129,21 @@ export function createAiRouter(storage) {
       });
 
       res.json({ interviewPrep });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/evaluate-answer', async (req, res, next) => {
+    try {
+      const evaluation = await evaluateInterviewAnswer({
+        question: req.body?.question || '',
+        focusArea: req.body?.focusArea || '',
+        userAnswer: req.body?.userAnswer || '',
+        role: req.body?.role || 'Software Engineer',
+        company: req.body?.company || 'the company',
+      });
+      res.json({ evaluation });
     } catch (err) {
       next(err);
     }

@@ -2,6 +2,7 @@ import cors from 'cors';
 import express from 'express';
 import { createAiRouter } from './routes/ai.js';
 import { createApplicationsRouter } from './routes/applications.js';
+import { createAuthRouter } from './routes/auth.js';
 import { getAiEngineStatus } from './services/aiService.js';
 
 export function createApp({ storage }) {
@@ -9,7 +10,7 @@ export function createApp({ storage }) {
 
   const corsOrigin = process.env.CORS_ORIGIN || true;
   app.use(cors({ origin: corsOrigin }));
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '2mb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({
@@ -20,6 +21,7 @@ export function createApp({ storage }) {
     });
   });
 
+  app.use('/api/auth', createAuthRouter(storage));
   app.use('/api/applications', createApplicationsRouter(storage));
   app.use('/api/ai', createAiRouter(storage));
 

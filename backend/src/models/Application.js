@@ -15,6 +15,7 @@ const interviewQuestionSchema = new mongoose.Schema(
 
 const applicationSchema = new mongoose.Schema(
   {
+    userId: { type: String, required: true, index: true },
     company: { type: String, required: true, trim: true },
     role: { type: String, required: true, trim: true },
     status: {
@@ -33,6 +34,9 @@ const applicationSchema = new mongoose.Schema(
     jobUrl: { type: String, default: '', trim: true },
     jobDescription: { type: String, default: '' },
     appliedDate: { type: String, default: '' },
+    interviewDate: { type: String, default: '' },
+    interviewStage: { type: String, default: '', trim: true },
+    followUpDate: { type: String, default: '' },
     priority: {
       type: String,
       enum: PRIORITY_VALUES,

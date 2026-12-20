@@ -1,7 +1,9 @@
 import {
   ArrowRight,
   Award,
+  BellRing,
   Briefcase,
+  CalendarClock,
   CheckCircle2,
   Plus,
   Sparkles,
@@ -29,8 +31,13 @@ export function OverviewPanel({
   const avgMatch = stats?.avgMatchScore;
   const responseRate = stats?.responseRate ?? 0;
 
+  const weeklyCount = stats?.weeklyAppliedCount ?? 0;
+  const weeklyGoal = stats?.weeklyGoal ?? profile?.weeklyGoal ?? 5;
+  const weeklyPct = Math.min(100, Math.round((weeklyCount / Math.max(1, weeklyGoal)) * 100));
+
   const recentApps = applications.slice(0, 5);
   const unanalyzed = applications.filter((a) => !a.aiAnalysis && a.jobDescription);
+  const reminders = stats?.reminders || [];
   const topMissing = stats?.topMissingSkills || [];
   const topMatched = stats?.topMatchedSkills || [];
 
@@ -43,8 +50,8 @@ export function OverviewPanel({
           </h2>
           <p className="hero-sub">
             {interviews > 0
-              ? `You have ${interviews} active interview(s) in motion. Keep your momentum sharp with tailored prep and ATS checks.`
-              : 'Track target roles, spot resume skill gaps, and draft recruiter-ready outreach in seconds.'}
+              ? `You have ${interviews} active interview(s) and ${reminders.length} upcoming reminder(s). Keep your momentum sharp.`
+              : 'Upload your PDF resume, auto-fill job URLs, and practice mock interviews with AI coaching.'}
           </p>
         </div>
         <div className="hero-actions">
@@ -101,13 +108,28 @@ export function OverviewPanel({
 
         <div className="card kpi-card">
           <div className="kpi-top">
-            <span>Avg AI Match</span>
+            <span>Weekly Goal</span>
             <span className="kpi-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
               <Award size={17} />
             </span>
           </div>
-          <div className="kpi-value">{avgMatch !== null && avgMatch !== undefined ? `${avgMatch}%` : '—'}</div>
-          <div className="kpi-foot">{stats?.scoredCount || 0} role(s) scored by AI</div>
+          <div className="kpi-value">
+            {weeklyCount}/{weeklyGoal}
+          </div>
+          <div className="funnel-bar-track" style={{ height: 7 }}>
+            <div
+              className="funnel-bar-fill"
+              style={{
+                width: `${weeklyPct}%`,
+                background: weeklyPct >= 100 ? 'var(--success)' : 'var(--primary)',
+              }}
+            />
+          </div>
+          <div className="kpi-foot">
+            {avgMatch !== null && avgMatch !== undefined
+              ? `Avg AI Match: ${avgMatch}%`
+              : `${weeklyPct}% of weekly target`}
+          </div>
         </div>
       </div>
 
@@ -151,6 +173,73 @@ export function OverviewPanel({
       <div className="overview-grid">
         <div className="card">
           <div className="panel-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <BellRing size={16} color="var(--primary)" />
+              <h2>Upcoming Interviews &amp; Follow-Ups</h2>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => onNavigate('tracker')}>
+              View All
+            </button>
+          </div>
+          <div className="panel-body">
+            {reminders.length === 0 ? (
+              <div style={{ color: 'var(--text-soft)', fontSize: 13 }}>
+                No urgent interviews or follow-ups due. Set an interview or follow-up date on any role to track it here.
+              </div>
+            ) : (
+              reminders.map((rem) => {
+                const targetApp = applications.find((a) => a.id === rem.applicationId);
+                return (
+                  <div
+                    key={rem.id}
+                    className="recent-item"
+                    onClick={() =>
+                      targetApp &&
+                      onSelectApp(targetApp, rem.type === 'interview' ? 'prep' : 'outreach')
+                    }
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <span
+                        className="kpi-icon"
+                        style={{
+                          width: 32,
+                          height: 32,
+                          background:
+                            rem.type === 'interview' ? 'var(--violet-soft)' : 'var(--warning-soft)',
+                          color: rem.type === 'interview' ? 'var(--violet)' : 'var(--warning)',
+                        }}
+                      >
+                        <CalendarClock size={15} />
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="recent-company" style={{ fontWeight: 700, fontSize: 13 }}>
+                          {rem.company} — {rem.role}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
+                          {rem.label} • {rem.dueDate}
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={`pill ${
+                        rem.urgency === 'high'
+                          ? 'pill-high'
+                          : rem.urgency === 'medium'
+                            ? 'pill-medium'
+                            : 'pill-low'
+                      }`}
+                    >
+                      {rem.type === 'interview' ? 'Prep' : 'Follow up'}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="panel-header">
             <h2>Pipeline Breakdown</h2>
             <button type="button" className="btn btn-sm" onClick={() => onNavigate('tracker')}>
               Open Board
@@ -175,7 +264,9 @@ export function OverviewPanel({
             })}
           </div>
         </div>
+      </div>
 
+      <div className="overview-grid" style={{ marginBottom: 0 }}>
         <div className="card">
           <div className="panel-header">
             <h2>Recent Applications</h2>
@@ -232,64 +323,64 @@ export function OverviewPanel({
             )}
           </div>
         </div>
-      </div>
 
-      <div className="card">
-        <div className="panel-header">
-          <div>
-            <h2>Skill Intelligence Across Tracked Jobs</h2>
-            <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-              Aggregated from your AI-analyzed job descriptions
+        <div className="card">
+          <div className="panel-header">
+            <div>
+              <h2>Cross-Job Skill Intelligence</h2>
+              <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
+                From your AI-analyzed roles
+              </div>
             </div>
+            <button type="button" className="btn btn-sm" onClick={() => onNavigate('profile')}>
+              Edit Skills
+            </button>
           </div>
-          <button type="button" className="btn btn-sm" onClick={() => onNavigate('profile')}>
-            Update Skills
-          </button>
-        </div>
-        <div className="panel-body">
-          {topMatched.length === 0 && topMissing.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-              Run AI Match Analysis on 1 or more applications to see your strongest skills and most-requested skill gaps here.
-            </div>
-          ) : (
-            <div className="form-grid">
-              <div>
-                <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <CheckCircle2 size={14} color="var(--success)" />
-                  <span>Top Matched Skills</span>
-                </div>
-                <div className="chip-list">
-                  {topMatched.length > 0 ? (
-                    topMatched.map((item) => (
-                      <span key={item.skill} className="chip chip-match">
-                        {item.skill} ({item.count})
-                      </span>
-                    ))
-                  ) : (
-                    <span style={{ fontSize: 12, color: 'var(--text-soft)' }}>None yet</span>
-                  )}
-                </div>
+          <div className="panel-body">
+            {topMatched.length === 0 && topMissing.length === 0 ? (
+              <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>
+                Run AI Match Analysis on 1 or more applications to see your strongest skills and most-requested gaps here.
               </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div>
+                  <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <CheckCircle2 size={14} color="var(--success)" />
+                    <span>Top Matched Skills</span>
+                  </div>
+                  <div className="chip-list">
+                    {topMatched.length > 0 ? (
+                      topMatched.map((item) => (
+                        <span key={item.skill} className="chip chip-match">
+                          {item.skill} ({item.count})
+                        </span>
+                      ))
+                    ) : (
+                      <span style={{ fontSize: 12, color: 'var(--text-soft)' }}>None yet</span>
+                    )}
+                  </div>
+                </div>
 
-              <div>
-                <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Sparkles size={14} color="var(--warning)" />
-                  <span>Most Requested Skill Gaps</span>
-                </div>
-                <div className="chip-list">
-                  {topMissing.length > 0 ? (
-                    topMissing.map((item) => (
-                      <span key={item.skill} className="chip chip-missing">
-                        + {item.skill} ({item.count})
-                      </span>
-                    ))
-                  ) : (
-                    <span style={{ fontSize: 12, color: 'var(--success)' }}>No recurring skill gaps!</span>
-                  )}
+                <div>
+                  <div className="field-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Sparkles size={14} color="var(--warning)" />
+                    <span>Most Requested Skill Gaps</span>
+                  </div>
+                  <div className="chip-list">
+                    {topMissing.length > 0 ? (
+                      topMissing.map((item) => (
+                        <span key={item.skill} className="chip chip-missing">
+                          + {item.skill} ({item.count})
+                        </span>
+                      ))
+                    ) : (
+                      <span style={{ fontSize: 12, color: 'var(--success)' }}>No recurring skill gaps!</span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
     </div>
