@@ -1,3 +1,4 @@
+import { Moon, Plus, Sun } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { AiLabPanel } from './components/AiLabPanel';
@@ -11,11 +12,11 @@ import { TrackerPanel } from './components/TrackerPanel';
 const TAB_TITLES = {
   overview: {
     title: 'Career Overview',
-    subtitle: 'Your job search pipeline, AI readiness score, and priority next actions.',
+    subtitle: 'Your job search pipeline, AI readiness score, and cross-role skill intelligence.',
   },
   tracker: {
     title: 'Job Application Tracker',
-    subtitle: 'Manage applications across stages and launch AI copilot tools per role.',
+    subtitle: 'Drag cards across stages or open any role to launch AI copilot tools.',
   },
   lab: {
     title: 'AI Career Lab',
@@ -23,11 +24,12 @@ const TAB_TITLES = {
   },
   profile: {
     title: 'My Resume & Profile',
-    subtitle: 'Keep your master resume updated for instant AI matching across every application.',
+    subtitle: 'Keep your master resume ATS-ready for instant matching across every application.',
   },
 };
 
 export function App() {
+  const [theme, setTheme] = useState(() => localStorage.getItem('career_ai_theme') || 'light');
   const [activeTab, setActiveTab] = useState('overview');
   const [viewMode, setViewMode] = useState('board');
   const [applications, setApplications] = useState([]);
@@ -39,6 +41,11 @@ export function App() {
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('career_ai_theme', theme);
+  }, [theme]);
 
   const showToast = useCallback((message, isError = false) => {
     setToast({ message, isError });
@@ -194,6 +201,7 @@ export function App() {
         onSelectTab={setActiveTab}
         totalApps={stats?.total ?? applications.length}
         engineStatus={engineStatus}
+        profile={profile}
         onOpenNew={() => setIsNewModalOpen(true)}
       />
 
@@ -203,12 +211,24 @@ export function App() {
             <h1>{headerInfo.title}</h1>
             <p className="topbar-sub">{headerInfo.subtitle}</p>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {profile?.fullName && (
-              <span className="pill pill-applied" style={{ fontSize: 12 }}>
-                {profile.fullName}
-              </span>
-            )}
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              aria-label="Toggle color theme"
+            >
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setIsNewModalOpen(true)}
+            >
+              <Plus size={15} />
+              <span>Add Job</span>
+            </button>
           </div>
         </header>
 
@@ -223,6 +243,7 @@ export function App() {
                 <OverviewPanel
                   stats={stats}
                   applications={applications}
+                  profile={profile}
                   onSelectApp={openApplicationDrawer}
                   onNavigate={setActiveTab}
                   onOpenNew={() => setIsNewModalOpen(true)}

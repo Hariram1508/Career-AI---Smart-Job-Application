@@ -1,13 +1,36 @@
 import { BookmarkPlus, Check, Copy, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../api';
+import { ScoreGauge } from './ScoreGauge';
+
+const JD_PRESETS = [
+  {
+    label: 'Full-Stack React + Node',
+    company: 'Atlassian',
+    role: 'Full-Stack Software Engineer',
+    jobDescription:
+      'Seeking a Full-Stack Software Engineer with strong experience in React, TypeScript, Node.js, REST APIs, PostgreSQL or MongoDB, Docker, CI/CD, and automated testing (Jest/Playwright).',
+  },
+  {
+    label: 'Frontend UI Engineer',
+    company: 'Figma',
+    role: 'Frontend Product Engineer',
+    jobDescription:
+      'Build fast, accessible design systems and interactive web applications using React, TypeScript, CSS architecture, Performance Optimization, Accessibility (WCAG), and Vitest.',
+  },
+  {
+    label: 'AI Product Engineer',
+    company: 'Anthropic',
+    role: 'Applied AI Engineer',
+    jobDescription:
+      'Design and ship LLM-powered developer workflows, RAG pipelines, prompt engineering evaluations, TypeScript/Python services, and streaming React user interfaces.',
+  },
+];
 
 export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
-  const [company, setCompany] = useState('Atlassian');
-  const [role, setRole] = useState('Full-Stack Software Engineer');
-  const [jobDescription, setJobDescription] = useState(
-    'We are seeking a Full-Stack Software Engineer with strong experience in React, TypeScript, Node.js, REST APIs, PostgreSQL or MongoDB, Docker, CI/CD, and automated testing (Jest/Playwright).'
-  );
+  const [company, setCompany] = useState(JD_PRESETS[0].company);
+  const [role, setRole] = useState(JD_PRESETS[0].role);
+  const [jobDescription, setJobDescription] = useState(JD_PRESETS[0].jobDescription);
   const [customResumeText, setCustomResumeText] = useState(null);
   const resumeText = customResumeText ?? profile?.resumeText ?? '';
   const [tone, setTone] = useState('professional');
@@ -17,6 +40,13 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
   const [prepResult, setPrepResult] = useState(null);
   const [activeResultTab, setActiveResultTab] = useState('match');
   const [copied, setCopied] = useState('');
+
+  function applyPreset(preset) {
+    setCompany(preset.company);
+    setRole(preset.role);
+    setJobDescription(preset.jobDescription);
+    onToast(`Loaded ${preset.label} preset`);
+  }
 
   async function runMatch() {
     setBusy('match');
@@ -106,7 +136,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
   }
 
   return (
-    <div className="two-col-lab">
+    <div className="two-col-lab fade-in">
       <div className="card">
         <div className="panel-header">
           <h2>AI Career Workbench</h2>
@@ -122,6 +152,20 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
         </div>
 
         <div className="panel-body">
+          <div className="field-label">Quick Sample Presets</div>
+          <div className="preset-strip">
+            {JD_PRESETS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className="preset-btn"
+                onClick={() => applyPreset(preset)}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
           <div className="form-grid" style={{ marginBottom: 14 }}>
             <div>
               <label className="field-label">Target Company</label>
@@ -141,7 +185,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
             <label className="field-label">Job Description</label>
             <textarea
               className="textarea"
-              style={{ minHeight: 120 }}
+              style={{ minHeight: 115 }}
               value={jobDescription}
               onChange={(e) => setJobDescription(e.target.value)}
               placeholder="Paste any job posting here..."
@@ -152,7 +196,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
             <label className="field-label">Resume Text (Auto-filled from My Resume)</label>
             <textarea
               className="textarea"
-              style={{ minHeight: 150 }}
+              style={{ minHeight: 140 }}
               value={resumeText}
               onChange={(e) => setCustomResumeText(e.target.value)}
               placeholder="Paste your resume text..."
@@ -194,7 +238,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
       </div>
 
       <div className="card">
-        <div className="tabs" style={{ borderRadius: '12px 12px 0 0' }}>
+        <div className="tabs" style={{ borderRadius: '14px 14px 0 0' }}>
           <button
             type="button"
             className={`tab-btn ${activeResultTab === 'match' ? 'active' : ''}`}
@@ -223,9 +267,9 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
             matchResult ? (
               <div>
                 <div className="score-banner">
-                  <div className="score-circle">{matchResult.matchScore}%</div>
+                  <ScoreGauge score={matchResult.matchScore} />
                   <div>
-                    <div style={{ fontSize: 16, fontWeight: 700 }}>{matchResult.readinessLabel}</div>
+                    <div style={{ fontSize: 17, fontWeight: 800 }}>{matchResult.readinessLabel}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       {matchResult.provider}
                     </div>
@@ -273,7 +317,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
                 ))}
               </div>
             ) : (
-              <div style={{ color: 'var(--text-soft)', padding: '24px 0', textAlign: 'center' }}>
+              <div style={{ color: 'var(--text-soft)', padding: '26px 0', textAlign: 'center' }}>
                 Click <strong>Check ATS Match</strong> to see your match score, missing keywords, and rewritten bullets.
               </div>
             )
@@ -323,7 +367,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
                 />
               </div>
             ) : (
-              <div style={{ color: 'var(--text-soft)', padding: '24px 0', textAlign: 'center' }}>
+              <div style={{ color: 'var(--text-soft)', padding: '26px 0', textAlign: 'center' }}>
                 Click <strong>Draft Cover Letter &amp; DM</strong> to generate tailored outreach messages.
               </div>
             )
@@ -357,7 +401,7 @@ export function AiLabPanel({ profile, onSaveToTracker, onToast }) {
                 ))}
               </div>
             ) : (
-              <div style={{ color: 'var(--text-soft)', padding: '24px 0', textAlign: 'center' }}>
+              <div style={{ color: 'var(--text-soft)', padding: '26px 0', textAlign: 'center' }}>
                 Click <strong>Mock Interview Prep</strong> to get custom technical and behavioral questions.
               </div>
             )

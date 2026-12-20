@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  Cpu,
   FileText,
   Kanban,
   LayoutDashboard,
@@ -7,7 +8,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 
-export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, onOpenNew }) {
+export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, profile, onOpenNew }) {
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'tracker', label: 'Job Tracker', icon: Kanban, badge: totalApps },
@@ -28,6 +29,7 @@ export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, onOpe
           </div>
         </div>
 
+        <div className="nav-section-label">Workspace</div>
         <nav className="nav-list" aria-label="Main navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -54,20 +56,71 @@ export function Sidebar({ activeTab, onSelectTab, totalApps, engineStatus, onOpe
         </button>
       </div>
 
-      <div className="engine-card">
-        <div style={{ fontWeight: 700, color: '#fff', fontSize: 12 }}>System Status</div>
-        <div className="engine-row">
-          <span>AI Engine</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
-            <span className={`dot ${engineStatus?.ai?.configuredExternal ? 'green' : 'blue'}`} />
-            {engineStatus?.ai?.provider || 'Local Career AI'}
-          </span>
-        </div>
-        <div className="engine-row">
-          <span>Storage</span>
-          <span style={{ fontWeight: 600, textTransform: 'uppercase' }}>
-            {engineStatus?.storageMode || 'json'}
-          </span>
+      <div className="sidebar-footer">
+        {profile?.fullName && (
+          <div
+            className="engine-card"
+            style={{ cursor: 'pointer' }}
+            onClick={() => onSelectTab('profile')}
+            title="Edit Master Resume & Profile"
+          >
+            <div style={{ fontWeight: 700, color: '#fff', fontSize: 12.5 }}>{profile.fullName}</div>
+            <div
+              style={{
+                fontSize: 11,
+                color: '#94a3b8',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {profile.targetRole || profile.headline || 'Edit Profile'}
+            </div>
+          </div>
+        )}
+
+        <div className="engine-card">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              fontWeight: 700,
+              color: '#fff',
+              fontSize: 12,
+            }}
+          >
+            <Cpu size={13} color="#60a5fa" />
+            <span>Engine Status</span>
+          </div>
+          <div className="engine-row">
+            <span>AI</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+              <span className={`dot ${engineStatus?.ai?.configuredExternal ? 'green' : 'blue'}`} />
+              {engineStatus?.ai?.provider || 'Local Career AI'}
+            </span>
+          </div>
+          {engineStatus?.ai?.model && (
+            <div
+              style={{
+                fontSize: 10.5,
+                color: '#94a3b8',
+                marginTop: 2,
+                textAlign: 'right',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {engineStatus.ai.model}
+            </div>
+          )}
+          <div className="engine-row">
+            <span>Storage</span>
+            <span style={{ fontWeight: 700, textTransform: 'uppercase', color: '#e2e8f0' }}>
+              {engineStatus?.storageMode || 'json'}
+            </span>
+          </div>
         </div>
       </div>
     </aside>

@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  GripVertical,
   Kanban,
   MapPin,
   Plus,
@@ -7,7 +8,14 @@ import {
   Sparkles,
   Table2,
 } from 'lucide-react';
-import { PRIORITIES, STATUS_META, scoreTierClass } from '../constants';
+import { useState } from 'react';
+import {
+  PRIORITIES,
+  STATUS_META,
+  companyGradient,
+  companyInitials,
+  scoreTierClass,
+} from '../constants';
 
 const NEXT_STATUS = {
   wishlist: 'applied',
@@ -25,8 +33,29 @@ export function TrackerPanel({
   onQuickStatus,
   onOpenNew,
 }) {
+  const [draggingId, setDraggingId] = useState(null);
+  const [dragOverCol, setDragOverCol] = useState(null);
+
+  function handleDragStart(e, appId) {
+    setDraggingId(appId);
+    e.dataTransfer.setData('text/plain', appId);
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function handleDrop(e, targetStatus) {
+    e.preventDefault();
+    const droppedId = e.dataTransfer.getData('text/plain') || draggingId;
+    setDragOverCol(null);
+    setDraggingId(null);
+    if (!droppedId) return;
+    const app = applications.find((item) => item.id === droppedId);
+    if (app && app.status !== targetStatus) {
+      onQuickStatus(app.id, targetStatus);
+    }
+  }
+
   return (
-    <div>
+    <div className="fade-in">
       <div className="toolbar">
         <div className="toolbar-filters">
           <div className="search-wrap">
@@ -102,8 +131,21 @@ export function TrackerPanel({
         <div className="kanban-grid">
           {STATUS_META.map((col) => {
             const colApps = applications.filter((a) => a.status === col.id);
+            const isOver = dragOverCol === col.id;
             return (
-              <div key={col.id} className="kanban-col">
+              <div
+                key={col.id}
+                className={`kanban-col ${isOver ? 'drag-over' : ''}`}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverCol !== col.id) setDragOverCol(col.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverCol === col.id) setDragOverCol(null);
+                }}
+                onDrop={(e) => handleDrop(e, col.id)}
+              >
                 <div className="kanban-col-head">
                   <div className="kanban-col-title">
                     <span className="dot" style={{ background: col.color }} />
@@ -116,14 +158,14 @@ export function TrackerPanel({
                   <div
                     style={{
                       border: '1px dashed var(--border-strong)',
-                      borderRadius: 10,
-                      padding: 16,
+                      borderRadius: 11,
+                      padding: 18,
                       textAlign: 'center',
                       fontSize: 12,
                       color: 'var(--text-soft)',
                     }}
                   >
-                    No roles here
+                    Drag a card here
                   </div>
                 ) : (
                   colApps.map((app) => {
@@ -131,13 +173,37 @@ export function TrackerPanel({
                     return (
                       <div
                         key={app.id}
-                        className="app-card"
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, app.id)}
+                        onDragEnd={() => {
+                          setDraggingId(null);
+                          setDragOverCol(null);
+                        }}
+                        className={`app-card ${draggingId === app.id ? 'dragging' : ''}`}
                         onClick={() => onSelectApp(app, 'details')}
                       >
                         <div className="app-card-top">
-                          <span className="app-company">{app.company}</span>
-                          <span className={`pill pill-${app.priority}`}>{app.priority}</span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                            <div
+                              className="company-avatar"
+                              style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: 8,
+                                fontSize: 11,
+                                background: companyGradient(app.company),
+                              }}
+                            >
+                              {companyInitials(app.company)}
+                            </div>
+                            <span className="app-company">{app.company}</span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <span className={`pill pill-${app.priority}`}>{app.priority}</span>
+                            <GripVertical size={13} color="var(--text-soft)" />
+                          </div>
                         </div>
+
                         <div className="app-role">{app.role}</div>
                         <div className="app-meta">
                           {app.location && (
@@ -149,6 +215,7 @@ export function TrackerPanel({
                           <span>• {app.workMode}</span>
                           {app.salaryRange && <span>• {app.salaryRange}</span>}
                         </div>
+
                         <div className="app-card-foot">
                           {typeof app.aiAnalysis?.matchScore === 'number' ? (
                             <span className={`score-pill ${scoreTierClass(app.aiAnalysis.matchScore)}`}>
@@ -222,8 +289,24 @@ export function TrackerPanel({
                     onClick={() => onSelectApp(app, 'details')}
                   >
                     <td>
-                      <div style={{ fontWeight: 700 }}>{app.company}</div>
-                      <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{app.role}</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div
+                          className="company-avatar"
+                          style={{
+                            width: 30,
+                            height: 30,
+                            borderRadius: 8,
+                            fontSize: 11,
+                            background: companyGradient(app.company),
+                          }}
+                        >
+                          {companyInitials(app.company)}
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700 }}>{app.company}</div>
+                          <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{app.role}</div>
+                        </div>
+                      </div>
                     </td>
                     <td onClick={(e) => e.stopPropagation()}>
                       <select

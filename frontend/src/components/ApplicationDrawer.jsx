@@ -1,6 +1,8 @@
 import {
   Check,
   Copy,
+  Eye,
+  EyeOff,
   ExternalLink,
   FileText,
   Mail,
@@ -11,7 +13,14 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { PRIORITIES, STATUS_META, WORK_MODES } from '../constants';
+import {
+  PRIORITIES,
+  STATUS_META,
+  WORK_MODES,
+  companyGradient,
+  companyInitials,
+} from '../constants';
+import { ScoreGauge } from './ScoreGauge';
 
 export function ApplicationDrawer({
   application,
@@ -29,6 +38,8 @@ export function ApplicationDrawer({
   const [tone, setTone] = useState('professional');
   const [busyAction, setBusyAction] = useState('');
   const [copiedKey, setCopiedKey] = useState('');
+  const [revealedTips, setRevealedTips] = useState({});
+  const [practiceNotes, setPracticeNotes] = useState({});
 
   const draft = { ...application, ...draftOverrides };
   const updateDraftField = (field, value) =>
@@ -109,15 +120,40 @@ export function ApplicationDrawer({
     <div className="backdrop" onClick={onClose}>
       <div className="drawer" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-header">
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary)' }}>
-                {application.company}
-              </span>
-              <span className={`pill pill-${application.status}`}>{application.status}</span>
-              <span className={`pill pill-${application.priority}`}>{application.priority} priority</span>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+            <div
+              className="company-avatar"
+              style={{
+                width: 42,
+                height: 42,
+                fontSize: 15,
+                background: companyGradient(application.company),
+              }}
+            >
+              {companyInitials(application.company)}
             </div>
-            <h2 style={{ margin: '4px 0 0', fontSize: 19 }}>{application.role}</h2>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary)' }}>
+                  {application.company}
+                </span>
+                <select
+                  className="select"
+                  style={{ width: 120, padding: '3px 8px', fontSize: 11.5, fontWeight: 700 }}
+                  value={application.status}
+                  onChange={(e) => onUpdate(application.id, { status: e.target.value })}
+                  aria-label="Quick status change"
+                >
+                  {STATUS_META.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <span className={`pill pill-${application.priority}`}>{application.priority}</span>
+              </div>
+              <h2 style={{ margin: '4px 0 0', fontSize: 19 }}>{application.role}</h2>
+            </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -161,7 +197,12 @@ export function ApplicationDrawer({
             onClick={() => setTab('ai')}
           >
             <Sparkles size={14} />
-            <span>AI Match &amp; ATS</span>
+            <span>AI Match</span>
+            {typeof ai?.matchScore === 'number' && (
+              <span className="pill pill-applied" style={{ padding: '1px 7px', fontSize: 10 }}>
+                {ai.matchScore}%
+              </span>
+            )}
           </button>
           <button
             type="button"
@@ -349,9 +390,9 @@ export function ApplicationDrawer({
               {ai ? (
                 <div>
                   <div className="score-banner">
-                    <div className="score-circle">{ai.matchScore}%</div>
+                    <ScoreGauge score={ai.matchScore} />
                     <div>
-                      <div style={{ fontSize: 16, fontWeight: 700 }}>{ai.readinessLabel}</div>
+                      <div style={{ fontSize: 17, fontWeight: 800 }}>{ai.readinessLabel}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
                         Engine: {ai.provider || 'Career AI'}
                       </div>
@@ -431,7 +472,7 @@ export function ApplicationDrawer({
                   )}
                 </div>
               ) : (
-                <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-soft)' }}>
+                <div className="card" style={{ padding: 22, textAlign: 'center', color: 'var(--text-soft)' }}>
                   Click <strong>Run AI Match Analysis</strong> above to compare your Master Resume against this job.
                 </div>
               )}
@@ -450,20 +491,26 @@ export function ApplicationDrawer({
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <label className="field-label" style={{ margin: 0 }}>
-                    Tone:
-                  </label>
-                  <select
-                    className="select"
-                    style={{ width: 155 }}
-                    value={tone}
-                    onChange={(e) => setTone(e.target.value)}
-                  >
-                    <option value="professional">Professional</option>
-                    <option value="enthusiastic">Enthusiastic</option>
-                    <option value="concise">Concise</option>
-                  </select>
+                <div className="preset-strip" style={{ marginBottom: 0 }}>
+                  {['professional', 'enthusiastic', 'concise'].map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      className="preset-btn"
+                      style={
+                        tone === option
+                          ? {
+                              borderColor: 'var(--primary)',
+                              color: 'var(--primary)',
+                              background: 'var(--primary-soft)',
+                            }
+                          : undefined
+                      }
+                      onClick={() => setTone(option)}
+                    >
+                      {option.charAt(0).toUpperCase() + option.slice(1)} Tone
+                    </button>
+                  ))}
                 </div>
 
                 <button
@@ -508,7 +555,7 @@ export function ApplicationDrawer({
                 </div>
                 <textarea
                   className="textarea"
-                  style={{ minHeight: 220 }}
+                  style={{ minHeight: 230 }}
                   value={application.coverLetter || ''}
                   readOnly
                   placeholder="Click Generate to craft a customized cover letter for this role..."
@@ -540,7 +587,7 @@ export function ApplicationDrawer({
                 </div>
                 <textarea
                   className="textarea"
-                  style={{ minHeight: 90 }}
+                  style={{ minHeight: 95 }}
                   value={application.outreachMessage || ''}
                   readOnly
                   placeholder="A crisp LinkedIn DM will appear here..."
@@ -556,11 +603,13 @@ export function ApplicationDrawer({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  gap: 10,
                   marginBottom: 16,
+                  flexWrap: 'wrap',
                 }}
               >
                 <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  Role-specific technical &amp; behavioral questions tailored to {application.company}.
+                  Practice with role-specific questions &amp; reveal AI hints when ready.
                 </div>
                 <button
                   type="button"
@@ -582,28 +631,85 @@ export function ApplicationDrawer({
               {prep?.technicalQuestions?.length > 0 ? (
                 <div>
                   <div className="field-label">Technical Questions</div>
-                  {prep.technicalQuestions.map((q, idx) => (
-                    <div key={idx} className="question-card">
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)', marginBottom: 4 }}>
-                        {q.focusArea || 'Technical'}
+                  {prep.technicalQuestions.map((q, idx) => {
+                    const key = `tech-${idx}`;
+                    const isShown = revealedTips[key] ?? true;
+                    return (
+                      <div key={key} className="question-card">
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: 6,
+                          }}
+                        >
+                          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--primary)' }}>
+                            {q.focusArea || 'Technical'}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ padding: '3px 8px', fontSize: 11 }}
+                            onClick={() =>
+                              setRevealedTips((prev) => ({ ...prev, [key]: !isShown }))
+                            }
+                          >
+                            {isShown ? <EyeOff size={12} /> : <Eye size={12} />}
+                            <span>{isShown ? 'Hide Tip' : 'Show Tip'}</span>
+                          </button>
+                        </div>
+                        <h4>{q.question}</h4>
+                        <textarea
+                          className="textarea"
+                          style={{ minHeight: 54, marginBottom: isShown && q.tip ? 8 : 0 }}
+                          placeholder="Jot down your answer outline to practice..."
+                          value={practiceNotes[key] || ''}
+                          onChange={(e) =>
+                            setPracticeNotes((prev) => ({ ...prev, [key]: e.target.value }))
+                          }
+                        />
+                        {isShown && q.tip && <div className="question-tip">Tip: {q.tip}</div>}
                       </div>
-                      <h4>{q.question}</h4>
-                      {q.tip && <div className="question-tip">Tip: {q.tip}</div>}
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   <div className="field-label" style={{ marginTop: 18 }}>
                     Behavioral (STAR) Questions
                   </div>
-                  {(prep.behavioralQuestions || []).map((q, idx) => (
-                    <div key={idx} className="question-card">
-                      <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--violet)', marginBottom: 4 }}>
-                        {q.focusArea || 'Behavioral'}
+                  {(prep.behavioralQuestions || []).map((q, idx) => {
+                    const key = `beh-${idx}`;
+                    const isShown = revealedTips[key] ?? true;
+                    return (
+                      <div key={key} className="question-card">
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginBottom: 6,
+                          }}
+                        >
+                          <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--violet)' }}>
+                            {q.focusArea || 'Behavioral'}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            style={{ padding: '3px 8px', fontSize: 11 }}
+                            onClick={() =>
+                              setRevealedTips((prev) => ({ ...prev, [key]: !isShown }))
+                            }
+                          >
+                            {isShown ? <EyeOff size={12} /> : <Eye size={12} />}
+                            <span>{isShown ? 'Hide Tip' : 'Show Tip'}</span>
+                          </button>
+                        </div>
+                        <h4>{q.question}</h4>
+                        {isShown && q.tip && <div className="question-tip">Tip: {q.tip}</div>}
                       </div>
-                      <h4>{q.question}</h4>
-                      {q.tip && <div className="question-tip">Tip: {q.tip}</div>}
-                    </div>
-                  ))}
+                    );
+                  })}
 
                   <div className="field-label" style={{ marginTop: 18 }}>
                     Smart Questions to Ask the Interviewer
@@ -617,7 +723,7 @@ export function ApplicationDrawer({
                   </ul>
                 </div>
               ) : (
-                <div className="card" style={{ padding: 20, textAlign: 'center', color: 'var(--text-soft)' }}>
+                <div className="card" style={{ padding: 22, textAlign: 'center', color: 'var(--text-soft)' }}>
                   Click <strong>Generate Interview Prep</strong> to get custom technical questions, STAR tips, and questions to ask.
                 </div>
               )}

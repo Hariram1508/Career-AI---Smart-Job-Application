@@ -1,4 +1,4 @@
-import { Save, Upload } from 'lucide-react';
+import { CheckCircle2, Circle, Save, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 function createInitialForm(profile) {
@@ -18,6 +18,34 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
   const [form, setForm] = useState(() => createInitialForm(profile));
   const [saving, setSaving] = useState(false);
 
+  const parsedSkills = form.skillsText
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const wordCount = form.resumeText.trim()
+    ? form.resumeText.trim().split(/\s+/).length
+    : 0;
+
+  const checks = [
+    {
+      label: 'Quantified impact metrics (%, +, ₹/$)',
+      passed: /(\d+%|\d+\+|\$\d+|₹\d+|\d+x)/i.test(form.resumeText),
+    },
+    {
+      label: '5+ core technical skills listed',
+      passed: parsedSkills.length >= 5,
+    },
+    {
+      label: 'Substantial resume detail (120+ words)',
+      passed: wordCount >= 120,
+    },
+    {
+      label: 'Portfolio or LinkedIn link added',
+      passed: Boolean(form.portfolioUrl.trim() || form.linkedinUrl.trim()),
+    },
+  ];
+
   async function handleFileUpload(e) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -35,10 +63,7 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
         headline: form.headline,
         targetRole: form.targetRole,
         yearsExperience: form.yearsExperience,
-        skills: form.skillsText
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
+        skills: parsedSkills,
         portfolioUrl: form.portfolioUrl,
         linkedinUrl: form.linkedinUrl,
         resumeText: form.resumeText,
@@ -49,111 +74,169 @@ export function ResumeProfilePanel({ profile, onSave, onToast }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="card">
-      <div className="panel-header">
-        <div>
-          <h2>Master Resume &amp; Candidate Profile</h2>
-          <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-            Used automatically across all AI Match checks, Cover Letters, and Interview Prep.
+    <form onSubmit={handleSubmit} className="two-col-lab fade-in">
+      <div className="card">
+        <div className="panel-header">
+          <div>
+            <h2>Master Resume &amp; Candidate Profile</h2>
+            <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
+              Powering all AI Match checks, Cover Letters, and Interview Prep.
+            </div>
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            <Save size={15} />
+            <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+          </button>
+        </div>
+
+        <div className="panel-body">
+          <div className="form-grid">
+            <div>
+              <label className="field-label">Full Name</label>
+              <input
+                className="input"
+                value={form.fullName}
+                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label">Target Role</label>
+              <input
+                className="input"
+                value={form.targetRole}
+                onChange={(e) => setForm({ ...form, targetRole: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label">Headline</label>
+              <input
+                className="input"
+                value={form.headline}
+                onChange={(e) => setForm({ ...form, headline: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label">Experience</label>
+              <input
+                className="input"
+                placeholder="e.g. 2 years"
+                value={form.yearsExperience}
+                onChange={(e) => setForm({ ...form, yearsExperience: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label">Portfolio / GitHub URL</label>
+              <input
+                className="input"
+                value={form.portfolioUrl}
+                onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="field-label">LinkedIn URL</label>
+              <input
+                className="input"
+                value={form.linkedinUrl}
+                onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+              />
+            </div>
+            <div className="form-full">
+              <label className="field-label">Core Skills (comma-separated)</label>
+              <input
+                className="input"
+                value={form.skillsText}
+                onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
+                placeholder="React, TypeScript, Node.js, Express, MongoDB"
+              />
+            </div>
+
+            <div className="form-full">
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 6,
+                }}
+              >
+                <label className="field-label" style={{ margin: 0 }}>
+                  Master Resume Text ({wordCount} words)
+                </label>
+                <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
+                  <Upload size={14} />
+                  <span>Import .txt / .md</span>
+                  <input
+                    type="file"
+                    accept=".txt,.md"
+                    style={{ display: 'none' }}
+                    onChange={handleFileUpload}
+                  />
+                </label>
+              </div>
+              <textarea
+                className="textarea"
+                style={{ minHeight: 280, fontFamily: 'var(--font-mono)', fontSize: 12.5 }}
+                value={form.resumeText}
+                onChange={(e) => setForm({ ...form, resumeText: e.target.value })}
+                placeholder="Paste your full resume content here..."
+              />
+            </div>
           </div>
         </div>
-        <button type="submit" className="btn btn-primary" disabled={saving}>
-          <Save size={15} />
-          <span>{saving ? 'Saving...' : 'Save Profile'}</span>
-        </button>
       </div>
 
-      <div className="panel-body">
-        <div className="form-grid">
-          <div>
-            <label className="field-label">Full Name</label>
-            <input
-              className="input"
-              value={form.fullName}
-              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-            />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="card">
+          <div className="panel-header">
+            <h2>ATS Readiness Checklist</h2>
+            <span className="pill pill-applied">
+              {checks.filter((c) => c.passed).length}/{checks.length} Passed
+            </span>
           </div>
-          <div>
-            <label className="field-label">Target Role</label>
-            <input
-              className="input"
-              value={form.targetRole}
-              onChange={(e) => setForm({ ...form, targetRole: e.target.value })}
-            />
+          <div className="panel-body">
+            {checks.map((item) => (
+              <div
+                key={item.label}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '9px 0',
+                  borderBottom: '1px solid var(--border)',
+                  fontSize: 13,
+                }}
+              >
+                {item.passed ? (
+                  <CheckCircle2 size={17} color="var(--success)" />
+                ) : (
+                  <Circle size={17} color="var(--text-soft)" />
+                )}
+                <span style={{ color: item.passed ? 'var(--text)' : 'var(--text-soft)' }}>
+                  {item.label}
+                </span>
+              </div>
+            ))}
           </div>
-          <div>
-            <label className="field-label">Headline</label>
-            <input
-              className="input"
-              value={form.headline}
-              onChange={(e) => setForm({ ...form, headline: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="field-label">Experience</label>
-            <input
-              className="input"
-              placeholder="e.g. 2 years"
-              value={form.yearsExperience}
-              onChange={(e) => setForm({ ...form, yearsExperience: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="field-label">Portfolio / GitHub URL</label>
-            <input
-              className="input"
-              value={form.portfolioUrl}
-              onChange={(e) => setForm({ ...form, portfolioUrl: e.target.value })}
-            />
-          </div>
-          <div>
-            <label className="field-label">LinkedIn URL</label>
-            <input
-              className="input"
-              value={form.linkedinUrl}
-              onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
-            />
-          </div>
-          <div className="form-full">
-            <label className="field-label">Core Skills (comma-separated)</label>
-            <input
-              className="input"
-              value={form.skillsText}
-              onChange={(e) => setForm({ ...form, skillsText: e.target.value })}
-              placeholder="React, TypeScript, Node.js, Express, MongoDB"
-            />
-          </div>
+        </div>
 
-          <div className="form-full">
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 6,
-              }}
-            >
-              <label className="field-label" style={{ margin: 0 }}>
-                Master Resume Text
-              </label>
-              <label className="btn btn-sm" style={{ cursor: 'pointer' }}>
-                <Upload size={14} />
-                <span>Import .txt / .md</span>
-                <input
-                  type="file"
-                  accept=".txt,.md"
-                  style={{ display: 'none' }}
-                  onChange={handleFileUpload}
-                />
-              </label>
+        <div className="card">
+          <div className="panel-header">
+            <h2>Parsed Skill Tags ({parsedSkills.length})</h2>
+          </div>
+          <div className="panel-body">
+            <div className="chip-list">
+              {parsedSkills.length > 0 ? (
+                parsedSkills.map((skill) => (
+                  <span key={skill} className="chip chip-neutral">
+                    {skill}
+                  </span>
+                ))
+              ) : (
+                <span style={{ fontSize: 12.5, color: 'var(--text-soft)' }}>
+                  Add comma-separated skills on the left to preview your skill tags.
+                </span>
+              )}
             </div>
-            <textarea
-              className="textarea"
-              style={{ minHeight: 280, fontFamily: 'var(--font-mono)', fontSize: 12.5 }}
-              value={form.resumeText}
-              onChange={(e) => setForm({ ...form, resumeText: e.target.value })}
-              placeholder="Paste your full resume content here..."
-            />
           </div>
         </div>
       </div>
